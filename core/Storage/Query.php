@@ -78,6 +78,15 @@ final readonly class Query
     return clone($this, ['filters' => $filters]);
   }
 
+  /* The rows a choice is counted in: what narrows beside these keys, `status` and `locale` among them,
+     and every translation its own row, since a choice a translation alone holds is offered. */
+  public function beside(string ...$keys): self
+  {
+    return clone($this, ['filters' => array_diff_key($this->filters, array_flip($keys)), 'grouped' => [],
+      'statuses' => in_array('status', $keys, true) ? [] : $this->statuses,
+      'locale' => in_array('locale', $keys, true) ? null : $this->locale]);
+  }
+
   /* The trash instead of the holdings, never both: a list is one or the other. */
   public function inTrash(): self
   {

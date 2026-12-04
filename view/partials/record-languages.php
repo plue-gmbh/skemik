@@ -17,8 +17,7 @@ $address = '/c/' . $collection->slug->value . '/' . $entity->id->value;
 ?>
   <section class="record-card side-card" aria-labelledby="languages-title">
     <h2 class="side-card-title" id="languages-title"><?= $template->escape($words->get('record.languages')) ?></h2>
-    <p class="side-card-sub"><?= $template->escape($words->get('record.languages_count', ['n' => (string) $present,
-      'total' => (string) count($translations)])) ?></p>
+    <p class="side-card-sub"><?= $template->escape($words->count('record', 'languages', $present)) ?></p>
     <ul class="record-rows is-aligned">
 <?php foreach ($translations as $each): $current = $each->record?->id->value === $entity->id->value ?>
 <?php if ($each->record !== null): ?>

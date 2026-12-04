@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Wiring;
 
 use Admin\Cells;
+use Admin\ChoicesHeld;
 use Admin\CollectionController;
 use Admin\EdgeEdits;
 use Admin\FieldController;
@@ -27,6 +28,7 @@ use Admin\TrashController;
 use Http\Endpoint;
 use Http\Response;
 use Http\Route;
+use Storage\Found;
 use Storage\Trash;
 
 /* The collection screen and everything it embeds, one area because a record,
@@ -220,8 +222,12 @@ final readonly class Records
   private function choices(): QueryChoices
   {
     $common = $this->common;
-    return new QueryChoices($common->authorizer, $common->entities, $common->collections, $common->counts,
-      $common->settings, $common->rows, $common->named, $common->terms, $common->words, $common->bar());
+    $found = new Found($common->db, $common->profile, $common->entities, $common->counts);
+    $held = new ChoicesHeld($common->authorizer, $common->entities, $common->counts, $found,
+      $common->settings, $common->rows);
+
+    return new QueryChoices($common->authorizer, $common->collections, $held, $found, $common->settings,
+      $common->rows, $common->named, $common->terms, $common->words, $common->bar());
   }
 
   private function recordWords(): RecordWords

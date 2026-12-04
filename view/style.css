@@ -1292,6 +1292,13 @@ h2#home-needs_look ~ .home-empty {
   border: 0;
 }
 
+.account-types > .grant-untick {
+  grid-column: 1 / -1;
+  justify-self: start;
+  margin-left: 8px;
+  font-size: 12.5px;
+}
+
 .account-type {
   display: flex;
   gap: 8px;
@@ -2245,6 +2252,7 @@ a.option {
 
 .option-term {
   max-width: 50%;
+  min-width: 20%;
   margin-left: auto;
   color: var(--text-secondary);
   font-family: var(--font-mono);
@@ -2453,7 +2461,7 @@ a.option {
 
 .words-select {
   height: 32px;
-  padding: 0 10px;
+  padding: 0 1px 0 10px;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-large);
   background: var(--surface);
@@ -5120,7 +5128,7 @@ a.spine-mono {
 
 .picker-item .chip-mark,
 .picker-item .chip-preview {
-  vertical-align: middle;
+  vertical-align: sub;
   margin-right: 5px;
 }
 
@@ -6042,6 +6050,11 @@ a.spine-mono {
 
 .picker .options.is-scrolling {
   max-height: min(180px, 35dvh);
+}
+
+.picker .options .option .chip-mark {
+  position: relative;
+  top: 1px;
 }
 
 .option[hidden] {

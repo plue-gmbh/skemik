@@ -36,4 +36,11 @@ enum LocaleMode: string
   {
     return $this !== self::Fork;
   }
+
+  /* All but a labelled thing, whose one row holds every language's words. A row
+     of the others is in one language, so a list of them narrows to it. */
+  public function narrowsByLanguage(): bool
+  {
+    return $this !== self::Localise;
+  }
 }

@@ -78,7 +78,7 @@ final readonly class QueryBar
     $locale = $this->locale($request->query('locale'));
     $parsed = $this->parameters->query($request->without(...self::OWN),
       $collection->carrying($this->rows->fields($account, $collection)), $locale);
-    $filters = $locale !== null && $this->profile->byType($collection->type)->locale->forks()
+    $filters = $locale !== null && $this->profile->byType($collection->type)->locale->narrowsByLanguage()
       ? [...$parsed->filters, 'locale' => [$locale->tag]] : $parsed->filters;
     $status = $request->query('status');
     $statuses = $status === null ? [] : array_map(fn (string $one): Status => $this->status($collection, $one),

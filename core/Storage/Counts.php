@@ -212,7 +212,7 @@ final readonly class Counts
 
   /** @param list<string> $works the groups' roots, a record that forks nothing its own
       @return list<EntityId> */
-  private function members(array $works): array
+  public function members(array $works): array
   {
     $statement = $this->db->prepare('select id from entity where deleted_at is null and'
       . ' (id in (select value from json_each(:works)) or translation_of in (select value from json_each(:works)))');

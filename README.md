@@ -1,6 +1,6 @@
 # Skemik
 
-![Version 1.1.3](https://img.shields.io/badge/version-1.1.3-1f6feb)
+![Version 1.1.4](https://img.shields.io/badge/version-1.1.4-1f6feb)
 ![Licence BUSL-1.1](https://img.shields.io/badge/licence-BUSL--1.1-6e7781)
 ![PHP 8.5 or newer](https://img.shields.io/badge/PHP-8.5%2B-777bb4)
 
@@ -21,7 +21,7 @@ curl https://demo.skemik.org/feed/en-GB/events
 Get the [newest release](https://github.com/plue-gmbh/skemik/releases):
 
 ```sh
-wget https://releases.skemik.org/skemik-1.1.3.zip
+wget https://releases.skemik.org/skemik-1.1.4.zip
 ```
 
 Copy its folder's contents into your domain root and open `/install`.
@@ -1383,12 +1383,12 @@ foreach ($skemik->members($skemik->read('/articles?sort=-datePublished&render=ht
   place the frontend names for its collection, a path or a function of the
   record, and under each language's site for a record that is one in every
   language. An organisation's people stand under their roles. The sitemap
-  lists every page of the site in each language at its address and every
-  record at its place. It leaves out a record a page is about, a page that
-  states another address and every page of another site. And the class finds
-  the record whose page stands at an address: the home page, a page by its
-  slug whatever query string follows, a record at its place, and none where
-  nothing stands.
+  lists every page of the site in each language on the site's host at its
+  address and every record at its place. It leaves out a record a page is
+  about, a page that states another address and every page of another site.
+  And the class finds the record whose page stands at an address: the home
+  page, a page by its slug whatever query string follows, a record at its
+  place, and none where nothing stands.
 
 ## Contributing
 

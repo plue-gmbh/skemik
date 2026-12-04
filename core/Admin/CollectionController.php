@@ -94,6 +94,8 @@ final readonly class CollectionController
       $this->feed($request, $collection), $collection->slug->value, $islands, $notice));
   }
 
+  /* On a type that answers on every route, `locale` picks the route and narrows nothing there. The address
+     knows no row's language, so that narrowing stays the admin's, as `status` does. */
   public function feed(Request $request, Collection $collection): FeedPanel
   {
     $asked = $request->query('locale');
@@ -135,7 +137,8 @@ final readonly class CollectionController
     $rows = $this->sheet->rows($account, $columns, $query === null ? [] : $this->entities->list($query));
     $library = basename($collection->type) === 'MediaObject'
       ? $this->media->library($account, $collection, $rows) : [];
-    $filters = $this->choices->filters($account, $collection, $columns);
+    $asked = new Asked($request, $query, $this->bar->narrowing($request));
+    $chosen = $this->choices->chosen($account, $collection, $columns, $asked);
 
     return [...$library, 'view' => $view, 'glance' => $glance,
       'timeline' => new Timeline($glance?->date(), $this->clock, $this->words->language),
@@ -147,8 +150,9 @@ final readonly class CollectionController
       'parameters' => $request->query, 'narrowing' => $this->bar->narrowing($request),
       ...$this->counted($account, $collection, $query),
       'narrowed' => $this->bar->narrowing($request) !== [] || (string) $request->query('q') !== '',
-      'filters' => $this->choices->offered($request, $filters),
-      'named' => $this->bar->narrowed($account, $request, $columns, $filters),
+      'filters' => $this->choices->offered($request,
+        $this->choices->filters($account, $collection, $columns, $asked)),
+      'named' => $this->bar->narrowed($account, $request, $columns, $chosen),
       'data' => $this->sheetData->data($collection, $columns, $rows, $this->csrf->token()),
       'spine' => $this->dialog->data($collection, $rows)];
   }

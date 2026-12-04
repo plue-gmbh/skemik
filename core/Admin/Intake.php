@@ -24,6 +24,7 @@ use Storage\SettingStore;
 use Support\Clock;
 use Support\Thumbnail;
 use Support\Uuid;
+use Support\VideoSize;
 use Support\Words;
 
 /* What one upload becomes: an asset of the library, or a sentence naming the
@@ -68,6 +69,7 @@ final readonly class Intake
     private Collisions $collisions,
     private string $directory,
     private SvgGuard $guard = new SvgGuard(),
+    private VideoSize $video = new VideoSize(),
   ) {}
 
   /** As a draft, like every other record; a field's picker takes what it offers (`SchemaOrg::fileKinds`).
@@ -263,6 +265,6 @@ final readonly class Intake
       'encoding_format' => $mime, 'content_size' => self::size((int) filesize($path)),
       'sha256' => (string) hash_file('sha256', $path),
       'upload_date' => $this->clock->now()->format(Clock::STORED),
-      ...($size === false ? [] : ['width' => $size[0], 'height' => $size[1]])];
+      ...($size === false ? [] : ['width' => $size[0], 'height' => $size[1]]), ...$this->video->of($path, $mime)];
   }
 }

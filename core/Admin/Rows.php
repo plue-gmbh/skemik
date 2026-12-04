@@ -119,7 +119,7 @@ final readonly class Rows
   }
 
   /** Named in the words of the locale it is read from, as the feed names it on
-      that locale's route.
+      that locale's route. A work's title says its language, since its translations may share a name and a slug.
       @param list<Collection> $collections */
   private function drawn(?Entity $target, Locale $in, array $collections): Chip
   {
@@ -128,7 +128,8 @@ final readonly class Rows
     }
     $holder = array_find($collections, fn (Collection $collection): bool => $collection->type === $target->type);
     $shown = $this->shown($target, $in);
-    $title = ($holder?->name ?? $target->typeName()) . ' · ' . $target->slug->value;
+    $language = $this->profile->byType($target->type)->locale->forks() ? ' · ' . $target->locale->tag : '';
+    $title = ($holder?->name ?? $target->typeName()) . ' · ' . $target->slug->value . $language;
     $description = $target->typeName() === 'MediaObject' ? trim((string) $shown->props->string('description')) : '';
     $noAlt = $description === '' && $target->typeName() === 'MediaObject'
       && str_starts_with((string) $target->props->string('encoding_format'), 'image/');

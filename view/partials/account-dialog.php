@@ -8,10 +8,10 @@ declare(strict_types=1);
    person who already stands; a held one leads to its person's record, where name
    and picture change. Each scope editor is folded, since unscoped is the normal
    case and must not have to be dismissed: write for an editor, read for an editor
-   and a viewer. The read scope says a type left unticked is read as the public
-   reads it, or an organisation believes it hid something. The last owner is offered no way
-   down, and told why, since the repository would refuse each. Handed `$colleague`,
-   `$types`, `$unreadable`, `$held`, `$csrf` and `$words`. */
+   and a viewer, and one press unticks its types, or ticks them all where none is. The read
+   scope says a type left unticked is read as the public reads it, or an organisation believes
+   it hid something. The last owner is offered no way down, and told why, since the repository
+   would refuse each. Handed `$colleague`, `$types`, `$unreadable`, `$held`, `$csrf` and `$words`. */
 
 if (!isset($template)) {
   return;
@@ -27,10 +27,7 @@ $last = $colleague !== null && $colleague->lastOwner;
   <?= $template->render('partials/live-region') ?>
   <form class="account-form" data-account-form="/settings/accounts<?= $account === null ? '' : '/'
     . $template->escape($account->id) ?>" data-method="<?= $account === null ? 'POST' : 'PATCH' ?>"
-    data-csrf="<?= $template->escape($csrf) ?>"
-    data-said-goes="<?= $template->escape($words->get('account.said_write_goes', ['types' => '{types}'])) ?>"
-    data-said-comes="<?= $template->escape($words->get('account.said_read_comes', ['types' => '{types}'])) ?>"
-    data-said-narrowed="<?= $template->escape($words->get('account.said_write_narrowed')) ?>">
+    data-csrf="<?= $template->escape($csrf) ?>">
     <h2 id="<?= $template->escape($id) ?>-title"><?= $template->escape($colleague === null ? $words->get('account.new')
       : $words->get('account.edit', ['name' => $colleague->name])) ?></h2>
 <?php if ($colleague === null): ?>
@@ -85,17 +82,19 @@ $last = $colleague !== null && $colleague->lastOwner;
         ?></span><?php endif ?></span></label>
       <fieldset class="account-types" data-scope-types<?= $narrowed === null ? ' hidden' : '' ?>>
         <legend class="visually-hidden"><?= $template->escape($words->get('account.' . $scope . '_types')) ?></legend>
+        <button type="button" class="grant-untick" data-scope-all
+          data-untick="<?= $template->escape($words->get('sheet.untick')) ?>"
+          data-tick="<?= $template->escape($words->get('grant.tick_all')) ?>"><?= $template->escape(
+            $words->get('sheet.untick')) ?></button>
 <?php foreach ($types as $type => $word): ?>
         <label class="account-type"><input type="checkbox" value="<?= $template->escape($type) ?>"<?= $narrowed === null
-          || in_array($type, $narrowed, true) ? ' checked' : '' ?>><span><span
-          data-type-word><?= $template->escape($word) ?></span><?php if ($scope === 'read' && in_array($type,
-          $unreadable, true)): ?><span
+          || in_array($type, $narrowed, true) ? ' checked' : '' ?>><span><?= $template->escape($word) ?><?php
+          if ($scope === 'read' && in_array($type, $unreadable, true)): ?><span
           class="grant-note"><?= $template->escape($words->get('account.hidden')) ?></span><?php endif ?></span></label>
 <?php endforeach ?>
       </fieldset>
     </div>
 <?php endforeach ?>
-    <p class="popover-hint" role="status" data-scope-said></p>
 <?php if ($account !== null): ?>
     <label class="grant-offer"><input type="checkbox" name="disabled"
       value="1"<?= $account->disabledAt === null ? '' : ' checked' ?><?= $last ? ' disabled'

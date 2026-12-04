@@ -9,45 +9,36 @@ use Auth\Authorizer;
 use Domain\Entity;
 use Domain\Locale;
 use Domain\Status;
-use Domain\TranslationGroup;
 use Feed\FeedRequest;
 use Http\Request;
 use Profile\Cardinality;
 use Profile\FieldKind;
-use Profile\LocaleMode;
 use Profile\MediaKind;
 use Profile\Profile;
 use Profile\Seed\Terms;
 use Storage\Collection;
 use Storage\CollectionStore;
-use Storage\Counts;
-use Storage\EntityRepository;
+use Storage\Found;
 use Storage\Range;
 use Storage\SettingStore;
 use Support\Words;
 
 /* The choices the query bar offers, each spelled as the address takes it (`QueryBar`).
-   Only what the rows hold is offered, so no choice shows an empty view: a status, a language, a
-   select's options, the countries, currencies or languages most held, the library's files by kind,
-   through a term field every term, and through any other reference its targets while they stay few,
-   since a select of every customer is no select. Language leaves the labelled things, since one
-   answers on every locale route, and on works first offers every record as its own row. Nothing says
-   a group was left out: the address still filters, and the search reaches a target's name
-   (`Storage\Search`). A date offers the days around today that rows hold, each a count of its own.
-   A choice adds to what narrows already (`offered`). */
+   Only what the rows hold is offered, within what narrows already (`Asked`), so no choice shows an
+   empty view: a status, a language, a select's options, the countries, currencies or languages most
+   held, the library's files by kind, through a term field every term, and through any other reference
+   its targets while they stay few, since a select of every customer is no select. Language leaves the
+   labelled things, since one answers on every locale route, and on works first offers every record as
+   its own row. Nothing says a group was left out: the address still filters, and the search reaches a
+   target's name (`Storage\Search`). A date offers the days around today that rows hold. A choice adds
+   to what narrows already (`offered`). */
 final readonly class QueryChoices
 {
-  private const FEW = 20;
-  private const MOST = 10;
-  private const FORMAT = 'encoding_format';
-  /* Every day a choice of `QueryBar::DAYS` reaches. */
-  private const AROUND = 'today-29..';
-
   public function __construct(
     private Authorizer $authorizer,
-    private EntityRepository $entities,
     private CollectionStore $collections,
-    private Counts $counts,
+    private ChoicesHeld $held,
+    private Found $found,
     private SettingStore $settings,
     private Rows $rows,
     private Profile $profile,
@@ -60,33 +51,47 @@ final readonly class QueryChoices
    * @param list<Column> $columns
    * @return list<Filter> in the order the select groups them
    */
-  public function filters(Account $account, Collection $collection, array $columns): array
+  public function filters(Account $account, Collection $collection, array $columns, Asked $asked): array
   {
     $outside = $this->authorizer->readsAsPublic($account, $collection->type);
-    $held = $this->held($collection, $columns, $outside);
+    $held = $this->held->tokens($account, $collection, $columns, $asked);
     $filters = $outside ? [] : $this->statuses($collection, $held['status'] ?? []);
     $mode = $this->profile->byType($collection->type)->locale;
-    $locales = $mode === LocaleMode::Localise ? [] : $held['locale'] ?? [];
+    $locales = $mode->narrowsByLanguage() ? $held['locale'] ?? [] : [];
+    sort($locales);
     $group = $this->words->get('query.locale_group');
     foreach (count($locales) > 1 ? [...($mode->forks() ? [QueryBar::EACH] : []), ...$locales] : [] as $tag) {
       $filters[] = new Filter($group, 'locale', $tag,
         $tag === QueryBar::EACH ? $this->words->get('query.locale_each') : $tag);
     }
-    $pointed = $this->pointed($account, $collection, $columns, $outside);
+    $pointed = $this->held->targets($account, $collection, $columns, $asked);
     foreach ($columns as $column) {
       $filters = [...$filters, ...match (true) {
-        $column->field->list !== null => $this->listed($collection, $column, $held[$column->field->key] ?? [],
-          $outside),
+        $column->field->list !== null => $this->listed($collection, $column, $held[$column->field->key] ?? []),
         $column->field->kind === FieldKind::Select => $this->options($collection, $column,
           $held[$column->field->key] ?? []),
         isset($pointed[$column->parameter]) => $this->targets($collection, $column, $pointed[$column->parameter]),
-        $column->field->key === self::FORMAT => $this->kinds($column, $held[self::FORMAT] ?? []),
-        in_array($column->field->kind, Range::DATES, true) => $this->days($account, $collection, $column),
+        $column->field->key === ChoicesHeld::FORMAT => $this->kinds($column, $held[ChoicesHeld::FORMAT] ?? []),
+        in_array($column->field->kind, Range::DATES, true) => $this->days($account, $collection, $column, $asked),
         default => [],
       }];
     }
 
     return $filters;
+  }
+
+  /** The whole type's choices of what narrows, which a chip takes its word from: read within the
+      narrowing, a kind of file chosen fell apart into its formats wherever the list came out empty.
+      A date's are left out, its chip being worded by the address alone (`QueryBar::SAID`), as a status's is.
+      @param list<Column> $columns
+      @return list<Filter> */
+  public function chosen(Account $account, Collection $collection, array $columns, Asked $asked): array
+  {
+    $narrowing = array_values(array_filter($columns, fn (Column $column): bool
+      => $asked->narrows($column->parameter) && !in_array($column->field->kind, Range::DATES, true)));
+
+    return $narrowing === [] && !$asked->narrows('locale') ? []
+      : $this->filters($account, $collection, $narrowing, Asked::nothing());
   }
 
   /** The choices still to make, each spelled with the values its field is narrowed to already, since a
@@ -108,40 +113,6 @@ final readonly class QueryChoices
     }
 
     return $offered;
-  }
-
-  /** What the rows hold of the status, the language, each select column and the library's formats.
-      @param list<Column> $columns
-      @return array<string, list<string>> by `status`, `locale` and each asked field's key */
-  private function held(Collection $collection, array $columns, bool $outside): array
-  {
-    $selects = array_filter($columns, fn (Column $column): bool => $column->field->kind === FieldKind::Select
-      || $column->field->key === self::FORMAT);
-
-    return $this->counts->held($collection->type,
-      array_values(array_map(fn (Column $column): string => $column->field->key, $selects)), $outside);
-  }
-
-  /** The records the rows point at, by the field's parameter, which is the edge's predicate, each
-      in the reader's scope as a chip of it would be: every term a term field holds, and any other
-      reference's targets while they stay few, one record pointing at several as at one, and a
-      work once for all its translations, since filtering by one finds edges to each (`Feed\Targets`).
-      @param list<Column> $columns
-      @return array<string, list<Entity>> */
-  private function pointed(Account $account, Collection $collection, array $columns, bool $outside): array
-  {
-    $predicates = fn (Cardinality $of): array => array_values(array_map(
-      fn (Column $column): string => $column->parameter,
-      array_filter($columns, fn (Column $column): bool => $column->field->cardinality === $of
-        && in_array($column->field->kind, [FieldKind::Ref, FieldKind::Refs], true))));
-    $terms = $this->counts->targets($collection->type, $predicates(Cardinality::T), $outside, null);
-    $references = $this->counts->targets($collection->type, $predicates(Cardinality::E), $outside, self::FEW);
-
-    $locales = $this->settings->locales();
-
-    return array_map(fn (array $ids): array => TranslationGroup::once(array_values(array_filter(
-      $this->entities->byIds($ids), fn (Entity $target): bool => $this->rows->readable($account, $target))),
-      $locales), [...$terms, ...$references]);
   }
 
   /** Each target worded as its chip is, in the install's first language and ordered by that word,
@@ -209,14 +180,13 @@ final readonly class QueryChoices
 
   /** A country, currency or language the rows hold, named as a cell names it and ordered by that name.
       Past `MOST` only the most held are offered, since forty countries are no select and
-      `?addressCountry=DE` filters as well; counting is asked only then, the held tokens being read anyway.
-      @param list<string> $held
+      `?addressCountry=DE` filters as well.
+      @param list<string> $held the most held first where there are more (`held`)
       @return list<Filter> */
-  private function listed(Collection $collection, Column $column, array $held, bool $outside): array
+  private function listed(Collection $collection, Column $column, array $held): array
   {
     $field = $column->field;
-    $tokens = count($held) > self::MOST ? $this->counts->most($collection->type, $field->key, $outside, self::MOST)
-      : $held;
+    $tokens = array_slice($held, 0, ChoicesHeld::MOST);
     $group = $this->group($collection, $column);
     $locale = new Locale($this->words->language);
     $filters = array_map(fn (string $token): Filter => new Filter($group, $column->parameter, $token,
@@ -229,17 +199,17 @@ final readonly class QueryChoices
 
   /** A date's days and weeks around today that this reader's rows hold, spelled relative (`Storage\Range`),
       so the address keeps meaning the day it is read on and a question saved from it moves with the days.
-      The whole span is asked first, so a date nothing recent or coming holds costs one count and not six.
+      Every choice is asked as the date's one filter, in place of what the address asks of it, so one read
+      says which of them rows meet.
       @return list<Filter> */
-  private function days(Account $account, Collection $collection, Column $column): array
+  private function days(Account $account, Collection $collection, Column $column, Asked $asked): array
   {
-    $holds = function (string $asked) use ($account, $collection, $column): bool {
-      $query = $this->bar->query($account, new Request('GET', '', [$column->parameter => $asked]), $collection);
-
-      return $query !== null && $this->entities->count($query) > 0;
-    };
+    $every = array_keys(QueryBar::DAYS);
+    $query = $this->bar->query($account, $asked->request->with($column->parameter, implode(',', $every)),
+      $collection);
+    $met = $query === null ? [] : $this->found->ranges($query->beside(), $column->field->key);
+    $held = array_intersect_key(QueryBar::DAYS, array_flip(array_map(fn (int $at): string => $every[$at], $met)));
     $group = $this->group($collection, $column);
-    $held = $holds(self::AROUND) ? array_filter(QueryBar::DAYS, $holds, ARRAY_FILTER_USE_KEY) : [];
 
     return array_map(fn (string $asked, string $word): Filter => new Filter($group, $column->parameter, $asked,
       $this->words->get($word)), array_keys($held), $held);

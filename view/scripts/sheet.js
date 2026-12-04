@@ -15,7 +15,9 @@ function mountSheet(root) {
   const spineData = JSON.parse(document.getElementById("spine-data")?.textContent ?? "null");
   const rows = new Map(data.rows.map((row) => [row.id, row]));
   const isNew = (id) => id.startsWith("new-");
-  const filtered = new URLSearchParams(location.search).get("locale");
+  const asked = new URLSearchParams(location.search).get("locale");
+  /* A list of each language names none, so a new row there takes the install's first. */
+  const filtered = spineData?.locales.includes(asked) ? asked : null;
   let made = 0;
   const loaded = new Map();
   const cellOf = (id, key) => table.querySelector(`[data-record="${id}"] [data-field="${key}"]`);

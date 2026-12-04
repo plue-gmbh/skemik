@@ -46,7 +46,9 @@ final readonly class Csv
       array_map($member, $list['itemListElement']));
   }
 
-  /** @param list<string> $columns @param list<array<string, mixed>> $documents */
+  /** @param list<string> $columns @param list<array<string, mixed>> $documents
+      @psalm-taint-escape html sent as `text/csv` with `nosniff`, so no browser reads it as a page
+      @psalm-taint-escape has_quotes */
   private function table(array $columns, array $documents): string
   {
     $rows = [$this->row($columns)];

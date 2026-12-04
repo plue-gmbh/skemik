@@ -7,11 +7,11 @@ declare(strict_types=1);
    stays at its default. The controls stand in one row that narrows its fields and never wraps, so the count stays
    beside them. What narrows stands as chips in a row of their own, last, so the controls keep their places: values of
    one field find either, fields narrow further, as the feed reads them. A chip's link takes it away and names its field
-   where the chip shows a value alone. First in that row stands the mark that saves the narrowing as a question or
-   deletes the one it is, for whoever arranges the collection, so a search alone draws the row too. n of total is
-   announced, since typing redraws where a screen reader does not look. Handed `$columns`, `$collection`, `$filters`,
-   `$named`, `$parameters`, `$narrowed`, `$narrowing`, `$fixed`, `$all`, `$total`, `$keeps`, `$question`, the saved one
-   this address is or null, and `$words`. */
+   where the chip shows a value alone. The search stands among them in quotation marks, since a question saves it too.
+   First in that row stands the mark that saves the narrowing as a question or deletes the one it is, for whoever
+   arranges the collection. n of total is announced, since typing redraws where a screen reader does not look. Handed
+   `$columns`, `$collection`, `$filters`, `$named`, `$parameters`, `$narrowed`, `$narrowing`, `$fixed`, `$all`,
+   `$total`, `$keeps`, `$question`, the saved one this address is or null, and `$words`. */
 
 if (!isset($template)) {
   return;
@@ -27,6 +27,11 @@ foreach ($filters as $filter) {
 $search = $words->get('query.search', ['name' => $collection->name]);
 $clear = $words->get('query.clear');
 $marked = $keeps && ($question !== null || $narrowed);
+/* The select words itself by the filters alone, so the search joins the chips here and not in `$named`. */
+$typed = (string) ($parameters['q'] ?? '');
+$rest = http_build_query(array_diff_key($parameters, ['q' => true, 'page' => true]));
+$chips = $typed === '' ? $named : [...$named, new Admin\Narrowed($words->get('query.searched', ['text' => $typed]),
+  '/c/' . $collection->slug->value . ($rest === '' ? '' : '?' . $rest), $words->get('find.title'), true)];
 $descending = str_starts_with($sort, '-');
 /* A timeline's newest first is its default, as no sort is every other view's; a field chosen sorts descending
    first, so its direction stands out once turned. */
@@ -98,7 +103,7 @@ $option = function (string $value, string $word, bool $on) use ($template): stri
     <span class="query-count" role="status" data-query-count><?= $narrowed ? $template->escape($words->get(
       'query.count', ['n' => $words->number($total), 'total' => $words->number($all)])) : '' ?></span>
   </div>
-<?php if ($named !== [] || $marked): ?>
+<?php if ($chips !== [] || $marked): ?>
   <div class="query-narrowed">
 <?php if ($keeps && $question !== null): $unkeep = $words->get('question.remove') ?>
     <button type="submit" class="tool-button is-kept" form="question-remove"
@@ -109,9 +114,9 @@ $option = function (string $value, string $word, bool $on) use ($template): stri
       title="<?= $template->escape($keep) ?>"><?= $template->render('partials/icon', ['name' => 'keep']) ?><span
       class="visually-hidden"><?= $template->escape($keep) ?></span></button>
 <?php endif ?>
-<?php if ($named !== []): ?>
+<?php if ($chips !== []): ?>
     <ul>
-<?php foreach ($named as $each):
+<?php foreach ($chips as $each):
   $whole = $words->get('query.narrowed', ['field' => $each->field, 'values' => $each->value]) ?>
       <li<?= $each->worded ? ' title="' . $template->escape($each->field) . '"'
         : '' ?>><?= $template->escape($each->worded ? $each->value : $whole) ?><a

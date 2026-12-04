@@ -73,7 +73,7 @@ final readonly class NeedsLook
     private Clock $clock,
   ) {}
 
-  /** @return list<Finding> in the order of `Overlooked`, none with nothing to count */
+  /** @return list<Finding> in the order of `Overlooked`, a line per collection, none with nothing to count */
   public function findings(Account $account): array
   {
     $collections = $this->collections->all();
@@ -84,60 +84,71 @@ final readonly class NeedsLook
       => in_array(basename($type), self::FINISHED, true)));
     $media = $this->profile->byType('MediaObject')->url();
 
-    return array_values(array_filter([
-      $this->counted(Overlooked::Unread, $this->unread($read), $collections, ''),
-      $this->counted(Overlooked::Orders, $this->standing('Order', $read), $collections,
+    return [
+      ...$this->counted(Overlooked::Unread, $this->unread($read), $collections, ''),
+      ...$this->counted(Overlooked::Orders, $this->standing('Order', $read), $collections,
         'orderStatus=' . implode(',', self::OPEN['Order'])),
-      $this->counted(Overlooked::Reservations, $this->standing('Reservation', $read), $collections,
+      ...$this->counted(Overlooked::Reservations, $this->standing('Reservation', $read), $collections,
         'reservationStatus=' . implode(',', self::OPEN['Reservation'])),
-      $this->counted(Overlooked::Draft, $this->oversights->inState(Status::Draft, $finished, $this->ago()),
+      ...$this->counted(Overlooked::Draft, $this->oversights->inState(Status::Draft, $finished, $this->ago()),
         $collections, 'status=draft'),
-      $this->counted(Overlooked::Review, $this->oversights->inState(Status::Review, $read), $collections,
+      ...$this->counted(Overlooked::Review, $this->oversights->inState(Status::Review, $read), $collections,
         'status=review'),
-      $this->opened(Overlooked::Required, $this->unfilled($read), $collections),
-      $this->counted(Overlooked::NoAlt, in_array($media, $read, true) ? $this->oversights->withoutAlt($media)
+      ...$this->opened(Overlooked::Required, $this->unfilled($read), $collections),
+      ...$this->counted(Overlooked::NoAlt, in_array($media, $read, true) ? $this->oversights->withoutAlt($media)
         : [], $collections, 'encodingFormat=image/'),
-      $this->opened(Overlooked::Dangling, $this->oversights->pointingIntoTrash($read), $collections),
+      ...$this->opened(Overlooked::Dangling, $this->oversights->pointingIntoTrash($read), $collections),
+      ...$this->install($account),
+      ...($account->can(Capability::ManageTokens) ? $this->expiring($collections) : []),
+    ];
+  }
+
+  /** @return list<Finding> what the install itself asks of whoever may mend it */
+  private function install(Account $account): array
+  {
+    return array_values(array_filter([
       $account->can(Capability::ManageInstall) ? $this->reported() : null,
       $account->can(Capability::RunBackup) ? $this->snapshot() : null,
       $account->can(Capability::ManageInstall) ? $this->shipped() : null,
       $account->can(Capability::RunUpdate) ? $this->update() : null,
-      $account->can(Capability::ManageTokens) ? $this->expiring($collections) : null,
     ]));
   }
 
-  /** One record opens itself, more their collection, narrowed by `$filter` where one names them.
+  /** A line per collection, so each counts what it opens: one record opens itself, more their collection,
+      narrowed by `$filter` where one names them, a work's languages a row each, as they were counted.
       @param array<string, Tally> $byType most first
-      @param list<Collection> $collections */
-  private function counted(Overlooked $look, array $byType, array $collections, string $filter): ?Finding
+      @param list<Collection> $collections
+      @return list<Finding> */
+  private function counted(Overlooked $look, array $byType, array $collections, string $filter): array
   {
-    if ($byType === []) {
-      return null;
+    $lines = [];
+    foreach ($byType as $type => $tally) {
+      $held = self::holder($type, $collections);
+      $each = $this->profile->byType($type)->locale->forks() && count($this->settings->locales()) > 1;
+      $query = implode('&', array_filter([$filter, $each ? 'locale=each' : '']));
+      $href = $tally->count === 1 ? Rows::address($held, $this->entities->find($tally->first))
+        : '/c/' . $held->slug->value . ($query === '' ? '' : '?' . $query);
+      $lines[] = new Finding($look, $tally->count, $href, SidebarEntry::glyphOf($type), $held->name);
     }
-    $type = (string) array_key_first($byType);
-    $first = self::holder($type, $collections);
-    $count = array_sum(array_map(fn (Tally $tally): int => $tally->count, $byType));
-    $href = $count === 1 ? Rows::address($first, $this->entities->find($byType[$type]->first))
-      : '/c/' . $first->slug->value . ($filter === '' ? '' : '?' . $filter);
 
-    return new Finding($look, $count, $href, SidebarEntry::glyphOf($type), $first->name, count($byType) - 1);
+    return $lines;
   }
 
-  /** No filter says which records these are, so it opens the first of them,
+  /** No filter says which records these are, so a collection's line opens the first of them,
       and the next once that one is mended.
       @param array<string, list<EntityId>> $byType most first
-      @param list<Collection> $collections */
-  private function opened(Overlooked $look, array $byType, array $collections): ?Finding
+      @param list<Collection> $collections
+      @return list<Finding> */
+  private function opened(Overlooked $look, array $byType, array $collections): array
   {
-    if ($byType === []) {
-      return null;
+    $lines = [];
+    foreach ($byType as $type => $ids) {
+      $held = self::holder($type, $collections);
+      $lines[] = new Finding($look, count($ids), Rows::address($held, $this->entities->find($ids[0])),
+        SidebarEntry::glyphOf($type), $held->name);
     }
-    $type = (string) array_key_first($byType);
-    $first = self::holder($type, $collections);
 
-    return new Finding($look, array_sum(array_map(count(...), $byType)),
-      Rows::address($first, $this->entities->find($byType[$type][0])), SidebarEntry::glyphOf($type),
-      $first->name, count($byType) - 1);
+    return $lines;
   }
 
   /** What a contact form wrote lands as a draft and stays one, so a message is
@@ -205,7 +216,7 @@ final readonly class NeedsLook
     $found = array_filter($this->settings->holdingsReport()?->violations ?? [],
       fn (Violation $violation): bool => $violation->reason !== Reason::Required);
 
-    return $found === [] ? null : new Finding(Overlooked::Reported, count($found), '/settings/checks', 'alert', '', 0);
+    return $found === [] ? null : new Finding(Overlooked::Reported, count($found), '/settings/checks', 'alert', '');
   }
 
   /* A daily snapshot that failed, or a window shrunk to make room, as the last
@@ -220,17 +231,17 @@ final readonly class NeedsLook
       default => null,
     };
 
-    return $look === null ? null : new Finding($look, 1, '/settings/backups', 'alert', '', 0);
+    return $look === null ? null : new Finding($look, 1, '/settings/backups', 'alert', '');
   }
 
-  /* Files that differ from the release, as the daily run last compared them, the
-     first named and opening nothing, since the Settings card's row names them all. */
+  /* Files that differ from the release, as the daily run last compared them, named
+     where it is one and opening nothing, since the Settings card's row names them all. */
   private function shipped(): ?Finding
   {
     $differing = $this->files->report()?->differing() ?? [];
 
-    return $differing === [] ? null
-      : new Finding(Overlooked::Files, count($differing), null, 'alert', $differing[0], count($differing) - 1);
+    return $differing === [] ? null : new Finding(Overlooked::Files, count($differing), null, 'alert',
+      count($differing) === 1 ? $differing[0] : '');
   }
 
   /* A release that cannot be installed by itself, the version as the note, so
@@ -240,23 +251,29 @@ final readonly class NeedsLook
     $refused = $this->updates->report()->refused;
 
     return $refused === null ? null
-      : new Finding(Overlooked::Update, 1, '/settings/update', 'alert', 'Skemik ' . $refused, 0);
+      : new Finding(Overlooked::Update, 1, '/settings/update', 'alert', 'Skemik ' . $refused);
   }
 
-  /** An integration that stops on a known date is one somebody meant to renew.
-      @param list<Collection> $collections */
-  private function expiring(array $collections): ?Finding
+  /** An integration that stops on a known date is one somebody meant to renew, a line per
+      collection its key is found in.
+      @param list<Collection> $collections
+      @return list<Finding> */
+  private function expiring(array $collections): array
   {
     $now = $this->clock->now();
-    $keys = $this->grants->expiring($now->format(Clock::STORED),
-      $now->add(new \DateInterval(self::MONTH))->format(Clock::STORED));
-    $bySlug = array_count_values($keys);
+    $bySlug = array_count_values($this->grants->expiring($now->format(Clock::STORED),
+      $now->add(new \DateInterval(self::MONTH))->format(Clock::STORED)));
     arsort($bySlug);
-    $first = array_find($collections, fn (Collection $held): bool
-      => $held->slug->value === (string) array_key_first($bySlug));
+    $lines = [];
+    foreach ($bySlug as $slug => $count) {
+      $held = array_find($collections, fn (Collection $each): bool => $each->slug->value === (string) $slug);
+      if ($held !== null) {
+        $lines[] = new Finding(Overlooked::Expiring, $count, '/c/' . $held->slug->value,
+          SidebarEntry::glyphOf($held->type), $held->name);
+      }
+    }
 
-    return $first === null ? null : new Finding(Overlooked::Expiring, count($keys), '/c/' . $first->slug->value,
-      SidebarEntry::glyphOf($first->type), $first->name, count($bySlug) - 1);
+    return $lines;
   }
 
   /**

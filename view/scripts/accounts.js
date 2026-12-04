@@ -1,25 +1,34 @@
 /* The Accounts card's dialogs (`view/partials/account-dialog.php` holds their
-   contract). A role shows the scopes it has, and `write ⊆ read` is kept by the
-   ticks themselves: a tick that moves the other list says so under them before
-   anything is saved, since a list changing silently is a scope nobody chose. A
+   contract). A role shows the scopes it has, and each list is ticked on its own:
+   `write ⊆ read` is the server's to refuse on saving, in a sentence naming the
+   types, since a tick that moved the other list took ticks nobody chose. A
    person is picked from `/search`, as an edge's target is, or named new. A save
    or a delete reloads the page, the rows being the server's drawing of the
    accounts, and a dialog left without saving opens again as it was. An address
    naming one, as a person's record screen does, opens it. */
 
-function mountAccount(form) {
-  const shown = () => {
-    const role = form.elements.role.value;
-    form.querySelector('[data-scope="write"]').hidden = role !== "editor";
-    form.querySelector('[data-scope="read"]').hidden = role === "owner";
-    form.querySelectorAll("[data-scope-narrow]").forEach((box) => {
-      box.closest("[data-scope]").querySelector("[data-scope-types]").hidden = !box.checked;
-    });
-  };
-  form.addEventListener("change", (event) => {
-    if (event.target.matches("[data-scope-types] input")) keepWithin(form, event.target);
-    shown();
+/* A role shows the scopes it has, a narrowed scope its types, and a list's press
+   says what it does next. */
+function showScopes(form) {
+  const role = form.elements.role.value;
+  form.querySelector('[data-scope="write"]').hidden = role !== "editor";
+  form.querySelector('[data-scope="read"]').hidden = role === "owner";
+  form.querySelectorAll("[data-scope-narrow]").forEach((box) => {
+    box.closest("[data-scope]").querySelector("[data-scope-types]").hidden = !box.checked;
   });
+  form.querySelectorAll("[data-scope-all]").forEach((all) => {
+    const some = all.closest("[data-scope-types]").querySelector("input:checked");
+    all.textContent = some ? all.dataset.untick : all.dataset.tick;
+  });
+}
+
+function mountAccount(form) {
+  const shown = () => showScopes(form);
+  form.addEventListener("change", shown);
+  form.querySelectorAll("[data-scope-all]").forEach((all) => all.addEventListener("click", () => {
+    tickAll(all);
+    shown();
+  }));
   form.addEventListener("submit", (event) => { event.preventDefault(); saveAccount(form); });
   form.addEventListener("reset", () => window.setTimeout(shown));
   form.closest("dialog").addEventListener("close", () => form.reset());
@@ -28,35 +37,11 @@ function mountAccount(form) {
   if (person) mountPerson(person);
 }
 
-/* An editor's read tick taken away takes the write tick with it, and a write
-   tick given brings its read tick; a viewer's write list is its read list. */
-function keepWithin(form, box) {
-  const said = form.querySelector("[data-scope-said]");
-  said.textContent = "";
-  if (form.elements.role.value !== "editor") return;
-  const [write, read] = ["write", "read"].map((scope) => form.querySelector(`[data-scope="${scope}"]`));
-  const other = box.closest("[data-scope]") === read ? write : read;
-  const twin = other.querySelector(`[data-scope-types] input[value="${box.value}"]`);
-  const narrowed = other.querySelector("[data-scope-narrow]").checked;
-  const word = box.closest("label").querySelector("[data-type-word]").textContent;
-  if (other === write && !box.checked && !narrowed) {
-    narrowWrite(write, read);
-    said.textContent = form.dataset.saidNarrowed;
-  } else if (other === write && !box.checked && twin.checked) {
-    twin.checked = false;
-    said.textContent = fill(form.dataset.saidGoes, { types: word });
-  } else if (other === read && box.checked && narrowed && !twin.checked) {
-    twin.checked = true;
-    said.textContent = fill(form.dataset.saidComes, { types: word });
-  }
-}
-
-/* Writing every type, once reading is narrowed, is writing what is read. */
-function narrowWrite(write, read) {
-  write.querySelector("[data-scope-narrow]").checked = true;
-  write.querySelectorAll("[data-scope-types] input").forEach((each) => {
-    each.checked = read.querySelector(`[data-scope-types] input[value="${each.value}"]`).checked;
-  });
+/* A list's press: every type unticked, or all ticked where none is. */
+function tickAll(all) {
+  const boxes = [...all.closest("[data-scope-types]").querySelectorAll("input")];
+  const ticking = !boxes.some((box) => box.checked);
+  boxes.forEach((box) => { box.checked = ticking; });
 }
 
 /* A scope is sent only where it stands and is narrowed; absent, it is every type. */
@@ -99,7 +84,7 @@ function mountRemove(form) {
   form.addEventListener("reset", () => {
     ask.hidden = false;
     removing.hidden = true;
-    form.querySelectorAll("[data-scope-said], [data-account-error]").forEach((line) => { line.textContent = ""; });
+    form.querySelector("[data-account-error]").textContent = "";
   });
 }
 

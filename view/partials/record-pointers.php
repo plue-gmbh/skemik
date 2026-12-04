@@ -24,8 +24,7 @@ if ($pointers === []) {
 ?>
   <section class="record-card side-card" aria-labelledby="pointers-title">
     <h2 class="side-card-title" id="pointers-title"><?= $template->escape($words->get('record.pointers')) ?></h2>
-    <p class="side-card-sub"><?= $template->escape($words->get('record.pointers_count',
-      ['n' => $words->number($pointing)])) ?></p>
+    <p class="side-card-sub"><?= $template->escape($words->count('record', 'pointers', $pointing)) ?></p>
     <ul class="record-rows is-aligned">
 <?php foreach ($pointers as $pointer):
   if ($pointer->more > 0):

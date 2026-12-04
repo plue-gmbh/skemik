@@ -25,8 +25,14 @@ final readonly class Range
   private const SHAPES = ['date' => '/^\d{4}(-\d{2}){0,2}$/',
     'date_time' => '/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/'];
 
-  /* A derived value is read once per row, as the one value a repeated field holds many of. */
   public static function clause(FieldDefinition $field, int $index, ?string $computed = null): string
+  {
+    return 'exists (select 1 from ' . self::met($field, $index, $computed) . ')';
+  }
+
+  /* The ranges asked that the row `e` meets, to select from, `v.key` a range's place among them. A
+     derived value is read once per row, as the one value a repeated field holds many of. */
+  public static function met(FieldDefinition $field, int $index, ?string $computed = null): string
   {
     $each = match (true) {
       $computed !== null => "json_each(json_array($computed)) x, ",
@@ -39,7 +45,7 @@ final readonly class Range
     $test = $field->kind === FieldKind::DateOrTime
       ? "case when length($value) <= length('YYYY-MM-DD') then {$within(0)} else {$within(2)} end" : $within(0);
 
-    return "exists (select 1 from {$each}json_each(:f$index) v where $test)";
+    return "{$each}json_each(:f$index) v where $test";
   }
 
   /* One end of a range, open where the bound is null. A date compares cut to

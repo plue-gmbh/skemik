@@ -86,7 +86,7 @@ final readonly class Media
       $f->text('content_size', 'File size'),
       $f->text('sha256', 'SHA-256'),
       /* Pixels, so no unit field: an amount carries `unitCode` only where an organisation can
-         vary the unit, and an image's dimensions are counted in one thing. */
+         vary the unit, and an image's or a video's dimensions are counted in one thing. */
       $f->number('width', 'Width')->keyOf('QuantitativeValue', 'value', 'width'),
       $f->number('height', 'Height')->keyOf('QuantitativeValue', 'value', 'height'),
       $f->text('caption', 'Caption')->starter()->words(),
