@@ -77,7 +77,7 @@ final readonly class Computed
         . " and r.predicate = json_extract($spec, '$.predicate') and t.deleted_at is null)";
   }
 
-  /* The target is read again as `e`, the row `Query::STATUS` names. */
+  /* The target is read again as `e`, the row `StatusNow::STATUS` names. */
   private static function gate(Derivation $how, string $spec): string
   {
     if ($how->gateField !== null) {
@@ -88,7 +88,7 @@ final readonly class Computed
     return "(json_type($spec, '$.readings') = 'null' or exists (select 1 from entity e"
       . " cross join json_each($spec, '$.readings') g where e.id = t.id"
       . " and e.type = json_extract(g.value, '$.type') and (json_array_length(g.value, '$.statuses') = 0 or "
-      . Query::STATUS . " in (select value from json_each(g.value, '$.statuses'))) and"
+      . StatusNow::STATUS . " in (select value from json_each(g.value, '$.statuses'))) and"
       . " (json_array_length(g.value, '$.ids') = 0 or e.id in (select value from json_each(g.value, '$.ids')))))";
   }
 
@@ -109,7 +109,7 @@ final readonly class Computed
   private static function reading(Query $reading): array
   {
     return ['type' => $reading->type,
-      'statuses' => array_map(fn (Status $status): string => $status->value, $reading->statuses),
-      'ids' => $reading->filters['id'] ?? []];
+      'statuses' => array_map(fn (Status $status): string => $status->value, $reading->statusesRead()),
+      'ids' => $reading->bound];
   }
 }

@@ -32,14 +32,9 @@ final readonly class Query
   /* No field takes one of these names, which `Profile\Promises` holds. */
   private const SPINE = ['slug', 'status', 'locale', 'created_at', 'updated_at', 'publish_from',
     'publish_to'];
-  /* The keys read off the row's columns: `slug` the address the caller writes, `id`
-     the one a subject-bound grant binds to, `locale` the language the row is in. */
-  private const COLUMNS = ['slug', 'id', 'locale'];
-  public const PUBLIC = "(e.status = 'published' and (e.publish_from is null or e.publish_from <= :now)"
-    . ' and (e.publish_to is null or :now < e.publish_to))';
-  /* The one status a row shows a reader now, which `:statuses` is read against. */
-  public const STATUS = 'case when ' . self::PUBLIC . " then 'published' when e.status <> 'published'"
-    . ' then e.status end';
+  /* The keys read off the row's columns: `slug` the address the caller writes and
+     `locale` the language the row is in. */
+  private const COLUMNS = ['slug', 'locale'];
 
   /**
    * @param array<string, list<string>> $filters a field key or a column to the values any of which matches
@@ -49,6 +44,9 @@ final readonly class Query
    * @param list<string> $searchIn the field keys the reader reads, which alone a search is asked of
    * @param array<string, Query> $searchThrough by type, what the reader reads of each, as a search reaches edges
    * @param list<string> $grouped the install's locales in order, for one row per translation group; none for each
+   * @param bool $publicOnly the gate of a reader outside the type's scope, which `Feed\PublicFilter` alone sets
+   * @param list<string> $bound the ids a key bound to records reads alone, none for every record: a gate
+   *   `Feed\PublicFilter` alone sets, and no filter, which a choice counted beside its own key would lift
    */
   public function __construct(
     public string $type,
@@ -64,6 +62,8 @@ final readonly class Query
     public array $searchThrough = [],
     public bool $trashed = false,
     public array $grouped = [],
+    public bool $publicOnly = false,
+    public array $bound = [],
     private Json $json = new Json(),
   ) {
     /* A page past the last integer's offset would warn on the cast, which a host showing warnings prints. */
@@ -79,12 +79,28 @@ final readonly class Query
   }
 
   /* The rows a choice is counted in: what narrows beside these keys, `status` and `locale` among them,
-     and every translation its own row, since a choice a translation alone holds is offered. */
+     and every translation its own row, since a choice a translation alone holds is offered. The gates are
+     no choice and stay, or a reader outside the scope counts a draft's values. */
   public function beside(string ...$keys): self
   {
-    return clone($this, ['filters' => array_diff_key($this->filters, array_flip($keys)), 'grouped' => [],
+    $beside = clone($this, ['filters' => array_diff_key($this->filters, array_flip($keys)), 'grouped' => [],
       'statuses' => in_array('status', $keys, true) ? [] : $this->statuses,
       'locale' => in_array('locale', $keys, true) ? null : $this->locale]);
+    assert($beside->publicOnly === $this->publicOnly && $beside->bound === $this->bound,
+      'Storage\Query::beside lifted the public filter\'s gate');
+
+    return $beside;
+  }
+
+  public function onPage(int $page): self
+  {
+    return clone($this, ['page' => $page]);
+  }
+
+  /** @return list<Status> what rows are read in, none for every status: the gate before the reader's choice */
+  public function statusesRead(): array
+  {
+    return $this->publicOnly ? [Status::Published] : $this->statuses;
   }
 
   /* The trash instead of the holdings, never both: a list is one or the other. */
@@ -110,7 +126,8 @@ final readonly class Query
     $clauses = ['e.type = :type',
       'e.deleted_at is ' . ($this->trashed ? 'not null' : 'null'),
       '(:locale is null or ' . Collisions::IN_LOCALE . ')',
-      "(:statuses = '[]' or " . self::STATUS . ' in (select value from json_each(:statuses)))',
+      "(:statuses = '[]' or " . StatusNow::STATUS . ' in (select value from json_each(:statuses)))',
+      "(:bound = '[]' or e.id in (select value from json_each(:bound)))",
       '(:match is null or e.id in (select entity_id from (' . Search::hits() . ')))'];
     foreach (array_keys($this->filters) as $index => $key) {
       $clauses[] = $this->filterClause($type, $key, $index);
@@ -153,8 +170,9 @@ final readonly class Query
   /** @return array<string, string> what `where` names, less the clock, locale and search */
   public function bindings(TypeDefinition $type, SchemaOrg $schema, SortKeys $keys): array
   {
-    $statuses = array_map(fn (Status $status): string => $status->value, $this->statuses);
+    $statuses = array_map(fn (Status $status): string => $status->value, $this->statusesRead());
     $bindings = ['type' => $type->url(), 'statuses' => $this->json->encode($statuses),
+      'bound' => $this->json->encode($this->bound),
       ...($this->grouped === [] ? [] : ['grouped' => $this->json->encode($this->grouped)])];
     foreach (array_keys($this->filters) as $index => $key) {
       if (in_array($key, self::COLUMNS, true)) {
@@ -269,30 +287,5 @@ final readonly class Query
         : throw MalformedValue::named('boolean for ' . $named, $value),
       default => $value,
     };
-  }
-
-  /** Where `PUBLIC` and `Status::isPublicAt` read one status in one window
-      apart, each case as `status from..to`: the feed's lists and its records ask
-      the two, and a draft must be neither's.
-      @return list<string> */
-  public static function publicDisagreements(): array
-  {
-    $disagreeing = [];
-    $now = '2026-06-01T12:00:00Z';
-    $windows = [[null, null], ['2026-01-01T00:00:00Z', null], ['2026-12-01T00:00:00Z', null],
-      [null, '2026-01-01T00:00:00Z'], ['2026-01-01T00:00:00Z', '2026-12-01T00:00:00Z']];
-    $statement = (new \PDO('sqlite::memory:'))->prepare('select ' . self::PUBLIC
-      . ' from (select :status as status, :publish_from as publish_from, :publish_to as publish_to) e');
-    foreach (Status::cases() as $status) {
-      foreach ($windows as [$from, $to]) {
-        $statement->execute(['status' => $status->value, 'publish_from' => $from, 'publish_to' => $to,
-          'now' => $now]);
-        if ((bool) $statement->fetchColumn() !== $status->isPublicAt(new \DateTimeImmutable($now), $from, $to)) {
-          $disagreeing[] = $status->value . ' ' . $from . '..' . $to;
-        }
-      }
-    }
-
-    return $disagreeing;
   }
 }

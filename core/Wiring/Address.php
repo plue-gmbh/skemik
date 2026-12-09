@@ -24,8 +24,8 @@ use Update\Move;
 use Update\Version;
 
 /* The feed address, read and written, which keeps no session, and the panel's
-   reading of it, which answers the colleague logged in what the address would
-   answer a key reading as they read. */
+   reading of its lists and records, which answers the colleague logged in what
+   the address would answer a key reading as they read. */
 final readonly class Address
 {
   public function __construct(private Common $common) {}
@@ -42,8 +42,6 @@ final readonly class Address
       Endpoint::IngestCreate => $this->ingest()->create($request, $route),
       Endpoint::IngestPatch => $this->ingest()->patch($request, $route),
       Endpoint::IngestArrange => $this->arranger()->arrange($request, $route),
-      Endpoint::PanelCatalog => $this->staff()->locales($request),
-      Endpoint::PanelLocale => $this->staff()->collections($request, $route),
       Endpoint::PanelCollection => $this->staff()->list($request, $route),
       Endpoint::PanelRecord => $this->staff()->record($request, $route),
       Endpoint::FeedPreflight => new Response(204),

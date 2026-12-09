@@ -18,7 +18,7 @@ use Support\Json;
    shows, leaving out what nobody fills. */
 final readonly class Counts
 {
-  private const OF_TYPE = 'e.type = :type and e.deleted_at is null and (:outside is null or ' . Query::PUBLIC . ')';
+  private const OF_TYPE = 'e.type = :type and e.deleted_at is null and (:outside is null or ' . StatusNow::PUBLIC . ')';
 
   public function __construct(private \PDO $db, private SchemaOrg $schema, private Clock $clock,
     private Json $json = new Json()) {}
@@ -26,7 +26,7 @@ final readonly class Counts
   /** @return array<string, TypeCount> by type URL; a type with no rows is absent */
   public function byType(): array
   {
-    $statement = $this->db->prepare('select e.type, count(*) as rows, sum(' . Query::PUBLIC . ') as public'
+    $statement = $this->db->prepare('select e.type, count(*) as rows, sum(' . StatusNow::PUBLIC . ') as public'
       . ' from entity e where e.deleted_at is null group by e.type');
     $statement->execute(['now' => $this->clock->now()->format(Clock::STORED)]);
     $counts = [];
@@ -93,7 +93,7 @@ final readonly class Counts
   public function held(string $type, array $keys, bool $publicOnly): array
   {
     $bindings = $this->bindings($type, $publicOnly);
-    $statement = $this->db->prepare('select distinct e.locale, ' . Query::STATUS . ' as status from entity e'
+    $statement = $this->db->prepare('select distinct e.locale, ' . StatusNow::STATUS . ' as status from entity e'
       . ' where ' . self::OF_TYPE . ' order by e.locale');
     $statement->execute($bindings);
     $held = [];

@@ -66,7 +66,7 @@ final readonly class Search
       . " cross join relation r on r.object_id = w.entity_id and w.field = 'term_code'"
       . " where r.predicate in (select value from json_each($placeholder, '\$.tags'))"
       . ' and exists (select 1 from entity e where e.id = w.entity_id and e.deleted_at is null and '
-      . Query::PUBLIC . ')' . self::pointed($placeholder, $words) . ') group by entity_id'
+      . StatusNow::PUBLIC . ')' . self::pointed($placeholder, $words) . ') group by entity_id'
       . " having count(distinct term) = json_array_length($placeholder, '\$.terms')";
   }
 
@@ -99,7 +99,7 @@ final readonly class Search
       . " cross join json_each($placeholder, '\$.edges') g on e.type = json_extract(g.value, '\$.type')"
       . " and w.field = json_extract(g.value, '\$.named')"
       . " cross join relation r on r.object_id = w.entity_id and r.predicate = json_extract(g.value, '\$.predicate')"
-      . " where w.field in $named and (json_array_length(g.value, '\$.statuses') = 0 or " . Query::STATUS
+      . " where w.field in $named and (json_array_length(g.value, '\$.statuses') = 0 or " . StatusNow::STATUS
       . " in (select value from json_each(g.value, '\$.statuses')))"
       . " and (json_array_length(g.value, '\$.ids') = 0 or e.id in (select value from json_each(g.value, '\$.ids')))";
   }
@@ -228,8 +228,8 @@ final readonly class Search
   {
     return ['predicate' => (string) $this->schema->propertyName($field->key), 'type' => $target->url(),
       'named' => $target->namedBy(),
-      'statuses' => array_map(fn (Status $status): string => $status->value, $reading->statuses),
-      'ids' => $reading->filters['id'] ?? []];
+      'statuses' => array_map(fn (Status $status): string => $status->value, $reading->statusesRead()),
+      'ids' => $reading->bound];
   }
 
   /* What was typed up to its last word that `match()` takes, for the admin's boxes, where a pasted

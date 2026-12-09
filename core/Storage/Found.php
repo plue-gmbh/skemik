@@ -31,7 +31,7 @@ final readonly class Found
     $paths = [];
     foreach ($keys as $at => $key) {
       $value = match (true) {
-        $key === 'status' => Query::STATUS . ' as value from ' . self::ROWS,
+        $key === 'status' => StatusNow::STATUS . ' as value from ' . self::ROWS,
         $key === 'locale' => 'e.locale as value from ' . self::ROWS,
         Columns::holds($query->type, $key) => 'e.' . Columns::of($key) . ' as value from ' . self::ROWS,
         default => 'v.value from ' . self::ROWS . ", json_each(e.props, :held$at) v where v.type = 'text'",

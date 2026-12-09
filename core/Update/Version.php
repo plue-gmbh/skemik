@@ -17,6 +17,6 @@ namespace Update;
    its `Expires` from it. */
 final readonly class Version
 {
-  public const APP = '1.1.4';
-  public const RELEASED = '2026-12-04';
+  public const APP = '1.1.5';
+  public const RELEASED = '2026-12-09';
 }

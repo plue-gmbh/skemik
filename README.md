@@ -1,6 +1,6 @@
 # Skemik
 
-![Version 1.1.4](https://img.shields.io/badge/version-1.1.4-1f6feb)
+![Version 1.1.5](https://img.shields.io/badge/version-1.1.5-1f6feb)
 ![Licence BUSL-1.1](https://img.shields.io/badge/licence-BUSL--1.1-6e7781)
 ![PHP 8.5 or newer](https://img.shields.io/badge/PHP-8.5%2B-777bb4)
 
@@ -10,7 +10,7 @@ before you start. There is no empty tool to design first and no column called
 `Date2`. What an organisation keeps is stored once. Everything that works with
 it reads it there and writes it back there, at one address.
 
-![Skemik's admin](https://releases.skemik.org/screenshot.jpg?1.1.3)
+![Skemik's admin](https://releases.skemik.org/screenshot.jpg?1.1.5)
 
 The demo install's events, read with no key:
 
@@ -21,7 +21,7 @@ curl https://demo.skemik.org/feed/en-GB/events
 Get the [newest release](https://github.com/plue-gmbh/skemik/releases):
 
 ```sh
-wget https://releases.skemik.org/skemik-1.1.4.zip
+wget https://releases.skemik.org/skemik-1.1.5.zip
 ```
 
 Copy its folder's contents into your domain root and open `/install`.
@@ -164,7 +164,11 @@ their sites.
   internal. Beside the collections stand a record screen, a media library and a
   search across every collection. Next to a list or a record stands the address
   it is read at, with the document as the public reads it, or as a key would
-  read it with the rights of the person logged in.
+  read it with the rights of the person logged in. A list's address carries the
+  filter and sort its query bar asks, as far as the address can ask them. The
+  public reading leaves out the status, and a filter or sort on a field the
+  organisation withholds, which a stranger is refused. The keyed reading keeps
+  both.
 
 - **The address.** Everything the organisation publishes is read at `/feed`, in
   four formats, by anything.
@@ -999,6 +1003,12 @@ An amount answers to the property it arrives on, `?inventoryLevel=5` for an
 offer's stock. Its other keys add their own name, so `?widthUnitCode=CMT` asks
 for a product whose width is given in centimetres. Any other value object's
 key answers to its own, `?addressLocality=`.
+
+A type with a record per language states each record's language as
+`inLanguage`, and its list is asked by it, `?inLanguage=en-GB`. A work answers
+on its language's route alone, so there the route has asked already. A medium
+and a dataset answer on every route, so this is how one language's files are
+asked.
 
 A text matches from its start, `?name=mar` finding *Maria*, in the words the
 route shows. The English route finds a person by her English name and never by

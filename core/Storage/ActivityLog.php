@@ -179,6 +179,16 @@ final readonly class ActivityLog
     return (int) $statement->fetchColumn();
   }
 
+  /* An actor's newest write, null where there is none: a key's last use, nearer than its hourly stamp. */
+  public function lastWriteBy(string $actorId): ?string
+  {
+    $statement = $this->db->prepare('select max(start_time) from activity where actor_id = :actor');
+    $statement->execute(['actor' => $actorId]);
+    $newest = $statement->fetchColumn();
+
+    return is_string($newest) ? $newest : null;
+  }
+
   /* Whether a redaction of this person's name would touch anything. */
   public function namesActor(EntityId $person): bool
   {

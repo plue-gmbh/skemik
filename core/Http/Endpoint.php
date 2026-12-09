@@ -79,8 +79,6 @@ enum Endpoint
   case Robots;
   case SecurityText;
   case WebManifest;
-  case PanelCatalog;
-  case PanelLocale;
   case PanelCollection;
   case PanelRecord;
 

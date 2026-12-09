@@ -204,7 +204,7 @@ final readonly class Common
 
   public function facts(): KeyFacts
   {
-    return new KeyFacts($this->entities, $this->clock, $this->moments, $this->words);
+    return new KeyFacts($this->entities, $this->log, $this->clock, $this->moments, $this->words);
   }
 
   public function showing(): Showing

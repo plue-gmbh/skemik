@@ -130,8 +130,8 @@ $sessioned = false;
 try {
   assert(($running = (new Support\Payload(__DIR__, $data))->running()) === [],
     implode(', ', $running) . ' runs something when included');
-  assert(($apart = (new Support\Payload(__DIR__, $data))->found('public', Storage\Query::publicDisagreements(...)))
-    === [], implode(', ', $apart) . ' is public to one of Storage\Query::PUBLIC and Status::isPublicAt only');
+  assert(($apart = (new Support\Payload(__DIR__, $data))->found('public', Storage\StatusNow::disagreements(...)))
+    === [], implode(', ', $apart) . ' is public to one of Storage\StatusNow::PUBLIC and Status::isPublicAt only');
   $route = (new Http\Router())->match($request);
   if ($route->endpoint->isFirstRun()) {
     $send($firstRun->resumed($route, $premises));

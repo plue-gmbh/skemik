@@ -1,30 +1,33 @@
 /* The feed panel (`partials/feed-panel`): opened and closed by the header's Feed
    button, open or closed kept in a cookie so the server draws the next page the
    same way; on a narrow screen it floats over the paper and starts closed. The
-   document is fetched from the address shown in the spelling chosen, as any
-   consumer fetches it, or for the keyed reader from the same route behind the
-   session, `/feed-panel/…`; JSON is printed in two-space indents and lightly
-   coloured, HTML with its tags and attribute values coloured, every other
-   format as its bytes, and a long line wraps under its own indent. Escape inside
-   the panel closes it, after whatever a popover's Escape closed first. The query
-   bar replaces the address as it filters and says so (`query-bar.js`). */
+   document is fetched from the address shown in the spelling chosen, the catalogue
+   in the language chosen, as any consumer fetches it, or for the keyed reader at the
+   key's address (`data-keyed`) from the same route behind the session,
+   `/feed-panel/…`; JSON is printed in two-space indents and lightly coloured, HTML
+   with its tags and attribute values coloured, every other format as its bytes, and
+   a long line wraps under its own indent. Escape inside the panel closes it, after a
+   popover's. The query bar replaces the address as it filters (`query-bar.js`). */
 
 function mountFeedPanel(panel, button) {
   const part = (name) => panel.querySelector(`[data-feed-${name}]`);
-  const chosen = { format: "", reader: "anonymous" };
-  /* The server writes the base address; the spelling is applied to it and never to itself. */
+  const chosen = { format: "", reader: "anonymous", locale: "" };
+  /* The server writes both readers' base addresses; the spelling is applied to one and never to itself. */
   const base = () => {
     const link = part("address");
-    return new URL(link.dataset.base ??= link.href);
+    link.dataset.base ??= link.href;
+    return new URL(chosen.reader === "keyed" ? link.dataset.keyed : link.dataset.base);
   };
+  /* The catalogue's language is its next segment, and a document's spelling ends its path. */
+  const path = (url) => url.pathname + (chosen.locale && "/" + chosen.locale) + chosen.format;
   const shown = () => {
     const url = base();
-    return url.origin + url.pathname + chosen.format + url.search;
+    return url.origin + path(url) + url.search;
   };
   const fetched = () => {
     const url = base();
     const door = chosen.reader === "keyed" ? "/feed-panel" : "/feed";
-    return url.origin + url.pathname.replace(/^\/feed(?=\/|$)/, door) + chosen.format + url.search;
+    return url.origin + path(url).replace(/^\/feed(?=\/|$)/, door) + url.search;
   };
   const show = (code, text) => {
     part("status").textContent = code;
@@ -51,7 +54,7 @@ function mountFeedPanel(panel, button) {
   const choose = (option) => {
     option.parentElement.querySelectorAll("button")
       .forEach((each) => each.setAttribute("aria-pressed", String(each === option)));
-    ["format", "reader"].forEach((name) => { chosen[name] = option.dataset[name] ?? chosen[name]; });
+    ["format", "reader", "locale"].forEach((name) => { chosen[name] = option.dataset[name] ?? chosen[name]; });
     relabel();
     load();
   };
@@ -66,9 +69,15 @@ function mountFeedPanel(panel, button) {
     if (open) { load(); part("address").focus(); }
   };
   panel.addEventListener("click", (event) => {
-    const option = event.target.closest("[data-format], [data-reader], [data-feed-copy]");
+    const option = event.target.closest("[data-format], [data-reader], [data-locale], [data-feed-copy]");
     if (option?.dataset.feedCopy !== undefined) copyAddress(shown(), part("address"), panel.dataset.copied);
     else if (option) choose(option);
+  });
+  panel.addEventListener("change", (event) => {
+    if (!event.target.matches("select[data-feed-locale]")) return;
+    chosen.locale = event.target.value;
+    relabel();
+    load();
   });
   panel.addEventListener("keydown", (event) => {
     if (event.key !== "Escape" || event.defaultPrevented) return;

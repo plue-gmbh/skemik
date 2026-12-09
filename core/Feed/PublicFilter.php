@@ -74,10 +74,10 @@ final readonly class PublicFilter
     if ($this->gatedByStatus($collection)) {
       $asked = $query->statuses === [] || in_array(Status::Published, $query->statuses, true);
 
-      return $asked ? $this->narrowed($query, [Status::Published], $subjects ?? []) : null;
+      return $asked ? $this->narrowed($query, true, $subjects ?? []) : null;
     }
 
-    return $subjects === null ? null : $this->narrowed($query, $query->statuses, $subjects);
+    return $subjects === null ? null : $this->narrowed($query, false, $subjects);
   }
 
   /* Gates 1 and 2 on one record — the question the nested-edge rule asks of
@@ -131,16 +131,14 @@ final readonly class PublicFilter
       => ($public && $field->feed) || in_array($field->key, $keys, true)));
   }
 
-  /**
-   * @param list<Status> $statuses
-   * @param list<string> $subjects none for the whole collection
-   */
-  private function narrowed(Query $query, array $statuses, array $subjects): Query
+  /** The status gate stands beside the statuses the reader chose, which a count beside its own choice
+      empties, and the bound records beside the reader's filters, for the same reason.
+      @param list<string> $subjects none for the whole collection */
+  private function narrowed(Query $query, bool $publicOnly, array $subjects): Query
   {
-    $filters = $subjects === [] ? $query->filters : [...$query->filters, 'id' => $subjects];
-
-    return new Query($query->type, $filters, $statuses, $query->locale, $query->sort, $query->descending,
-      $query->search, $query->page, $query->perPage, $query->searchIn, $query->searchThrough, grouped: $query->grouped);
+    return new Query($query->type, $query->filters, $query->statuses, $query->locale, $query->sort,
+      $query->descending, $query->search, $query->page, $query->perPage, $query->searchIn, $query->searchThrough,
+      grouped: $query->grouped, publicOnly: $publicOnly, bound: $subjects);
   }
 
   /** What this caller reads of each collection, as the query narrowing to it and

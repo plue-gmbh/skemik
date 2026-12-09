@@ -10,8 +10,9 @@ declare(strict_types=1);
    form of its own here, since a form holds no second one. They are the page's own child, since a part
    sticks no further than what holds it, and stand after the query bar, so Tab goes as a wide paper reads; a
    narrow one orders them up by the stylesheet. The shape line is no heading, since the schema.org address it
-   leads with leaves the site. What a delete just trashed is offered back over the view, where the delete
-   lands. Handed `$collection`, `$columns`, `$view`, `$glance`, `$timeline`, `$fixed`, `$rows`, `$page`,
+   leads with leaves the site, and a phone's width drops that address to keep the fields' counts whole.
+   What a delete just trashed is offered back over the view, where the delete lands.
+   Handed `$collection`, `$columns`, `$view`, `$glance`, `$timeline`, `$fixed`, `$rows`, `$page`,
    `$perPage`, `$items`, `$parameters`, `$narrowing`, `$narrowed`, `$filters`, `$named`, `$total`, `$all`,
    `$data`, `$spine`, `$creates`, `$public`, `$trashed`, `$trash`, the count or null, `$badges`, `$labels`,
    `$until`, `$back`, `$firstLocale`, `$fields`, `$offers`, `$entries`, `$fielded`, `$question`, the saved
@@ -49,9 +50,9 @@ $current = $words->get('collection.view_menu', ['view' => $words->get('view.' . 
           ?></span></span>
 <?php endif ?>
       </h1>
-      <p class="page-shape"><a href="https://schema.org/<?= $template->escape($type) ?>" target="_blank"
-        rel="noreferrer" title="<?= $template->escape($words->get('collection.proof',
-        ['type' => $type])) ?>"><span class="shape-host">schema.org/</span><?= $template->escape($type) ?></a> · <button
+      <p class="page-shape"><span class="shape-type"><a href="https://schema.org/<?= $template->escape($type) ?>"
+        target="_blank" rel="noreferrer" title="<?= $template->escape($words->get('collection.proof',
+        ['type' => $type])) ?>">schema.org/<?= $template->escape($type) ?></a> · </span><button
         type="button" class="shape-fields" aria-haspopup="dialog" data-field-popover="fields"><?= $template->escape(
         $shown) ?><span class="shape-public">, <?= $template->escape($letOut) ?></span></button></p>
     </div>

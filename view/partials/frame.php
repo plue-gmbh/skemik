@@ -9,7 +9,7 @@ declare(strict_types=1);
    data folder runs short (`Admin\Probes`), and at its foot the copyright line,
    pushed to the bottom where a screen is short.
    Handed `$title`, `$main`, `$notice`, null for none, `$space`, `$account`, `$menu`, `$own`, `$entries`,
-   `$open`, `$locale`, `$sites`, `$feed`, `$islands`, `$csrf`, `$app`, null for none, and `$words`. */
+   `$open`, `$locale`, `$locales`, `$sites`, `$feed`, `$islands`, `$csrf`, `$app`, null for none, and `$words`. */
 
 if (!isset($template)) {
   return;
@@ -28,7 +28,7 @@ ob_start();
   role="status"><?= $template->escape($notice) ?></p><?php endif ?><?php if ($space !== ''): ?><p class="notice"
   role="status"><?= $template->escape($space) ?></p><?php endif ?><?= $main ?><?= $template->render('partials/footer',
   ['words' => $words, 'ground' => false]) ?></main>
-<?= $template->render('partials/feed-panel', ['words' => $words, 'feed' => $feed]) ?>
+<?= $template->render('partials/feed-panel', ['words' => $words, 'feed' => $feed, 'locales' => $locales]) ?>
 </div>
 <?= $template->render('partials/live-region') ?>
 <?= $template->render('partials/glyphs') ?>

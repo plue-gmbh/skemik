@@ -69,7 +69,7 @@ final readonly class RelationRepository
   public function pointing(array $subjects, string $now): array
   {
     $statement = $this->db->prepare('select e.id, e.type, coalesce(e.translation_of, e.id) as root, '
-      . Query::PUBLIC . ' as public from entity e where e.id in (select value from json_each(:ids))'
+      . StatusNow::PUBLIC . ' as public from entity e where e.id in (select value from json_each(:ids))'
       . ' and e.deleted_at is null order by e.created_at desc, e.id desc');
     $statement->execute(['ids' => $this->json->encode($subjects), 'now' => $now]);
 

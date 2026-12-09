@@ -7,6 +7,7 @@ namespace Admin;
 use Auth\Token;
 use Domain\EntityId;
 use Domain\Exceptions\EntityNotFound;
+use Storage\ActivityLog;
 use Storage\EntityRepository;
 use Support\Clock;
 use Support\Words;
@@ -18,6 +19,7 @@ final readonly class KeyFacts
 {
   public function __construct(
     private EntityRepository $entities,
+    private ActivityLog $log,
     private Clock $clock,
     private Moments $moments,
     private Words $words,
@@ -40,17 +42,25 @@ final readonly class KeyFacts
       'date' => $this->moments->day($token->createdAt)]);
   }
 
+  /* Counted in the install's days, as the date beside it is read: a key running out tonight does so today. */
   public function expiry(Token $token): string
   {
-    $left = (int) ceil(((new \DateTimeImmutable($token->expiresAt))->getTimestamp()
-      - $this->clock->now()->getTimestamp()) / 86400);
+    $utc = new \DateTimeZone('UTC');   /* a host's own zone may skip a midnight, and the count would lose that day */
+    $day = substr($this->clock->render($token->expiresAt), 0, strlen('YYYY-MM-DD'));
+    $left = (int) new \DateTimeImmutable($this->clock->today(), $utc)->diff(new \DateTimeImmutable($day, $utc))->days;
 
     return $this->words->get('grant.expires', ['date' => $this->moments->day($token->expiresAt),
-      'n' => (string) $left]);
+      'days' => $left === 0 ? $this->words->get('ago.today') : $this->words->count('grant', 'days', $left)]);
   }
 
+  /* The stamp is written once an hour at most and a write is logged as it lands, so the newer of the two is
+     said, the write to the minute; a read after it in the stamp's hour is seen by neither. */
   public function used(Token $token): string
   {
+    $wrote = $this->log->lastWriteBy($token->id);
+    if ($wrote !== null && $wrote >= (string) $token->lastUsedAt) {
+      return $this->words->get('grant.used', ['when' => $this->moments->agoToTheMinute($wrote)]);
+    }
     if ($token->lastUsedAt === null) {
       return $this->words->get('grant.unused');
     }

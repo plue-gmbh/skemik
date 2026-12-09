@@ -52,7 +52,8 @@ final readonly class FeedRequest
         $request->repeated[0]);
     }
     $filters = [];
-    foreach (array_keys($request->query) as $name) {
+    /* PHP keeps a name of digits as an integer, and the refusal names it as it was written. */
+    foreach (array_map(strval(...), array_keys($request->query)) as $name) {
       if (!in_array($name, self::PARAMETERS, true)) {
         $key = $this->key($read, $name);
         $filters[$key] = $this->values($this->profile->byType($read->type)->field($key), $name, $request);
@@ -75,6 +76,11 @@ final readonly class FeedRequest
   {
     if ($name === 'slug') {
       return $name;
+    }
+    /* A type with a record per language states the row's own on every document (`JsonLd`), whatever its
+       collection carries, so the name asks the row. */
+    if ($name === 'inLanguage' && $this->profile->byType($read->type)->locale->forks()) {
+      return 'locale';
     }
     $meant = $this->meant($read->type, $name);
     if (count($meant) > 1) {

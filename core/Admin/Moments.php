@@ -33,14 +33,32 @@ final readonly class Moments
 
   public function ago(string|\DateTimeInterface $at): string
   {
-    $then = is_string($at) ? new \DateTimeImmutable($at) : $at;
-    $minutes = intdiv($this->clock->now()->getTimestamp() - $then->getTimestamp(), 60);
+    $minutes = $this->minutesSince($at);
 
     return match (true) {
       $minutes < 60 => $this->words->get('ago.hour'),
       $minutes < 1440 => $this->words->count('ago', 'hours', intdiv($minutes, 60)),
       default => $this->words->count('ago', 'days', intdiv($minutes, 1440)),
     };
+  }
+
+  /* For a time known to the minute, which a key's hourly stamp is not. */
+  public function agoToTheMinute(string|\DateTimeInterface $at): string
+  {
+    $minutes = $this->minutesSince($at);
+
+    return match (true) {
+      $minutes < 1 => $this->words->get('ago.minute'),
+      $minutes < 60 => $this->words->count('ago', 'minutes', $minutes),
+      default => $this->ago($at),
+    };
+  }
+
+  private function minutesSince(string|\DateTimeInterface $at): int
+  {
+    $then = is_string($at) ? new \DateTimeImmutable($at) : $at;
+
+    return intdiv($this->clock->now()->getTimestamp() - $then->getTimestamp(), 60);
   }
 
   /* The install's day first, today, yesterday or its date, since seven hours ago may be last night.

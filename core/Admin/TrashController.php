@@ -71,9 +71,12 @@ final readonly class TrashController
       'total' => $this->entities->count($query), 'page' => $query->page,
       'purges' => $account->can(Capability::EraseData), 'purged' => $this->session->take('purged'),
       'csrf' => $this->csrf->token()]);
+    /* The page asked for is the trash's, so the panel names the collection's address unasked. */
+    $unasked = new Request($request->method, $request->path, headers: $request->headers,
+      cookies: $request->cookies, https: $request->https);
 
-    return $this->frame->around($account, $person,
-      new Screen($title, $main, $this->collections->feed($request, $collection), $collection->slug->value));
+    return $this->frame->around($account, $person, new Screen($title, $main,
+      $this->collections->feed($account, $unasked, $collection), $collection->slug->value));
   }
 
   /* To the trash, at once and not pending: the collection screen it

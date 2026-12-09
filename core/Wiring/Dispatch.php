@@ -61,7 +61,7 @@ final readonly class Dispatch
       Endpoint::FeedCatalog, Endpoint::FeedLocale, Endpoint::FeedProfile, Endpoint::FeedCollection,
         Endpoint::FeedRecord, Endpoint::IngestCreate, Endpoint::IngestPatch, Endpoint::IngestArrange,
         Endpoint::FeedPreflight, Endpoint::Robots, Endpoint::SecurityText, Endpoint::WebManifest,
-        Endpoint::PanelCatalog, Endpoint::PanelLocale, Endpoint::PanelCollection, Endpoint::PanelRecord
+        Endpoint::PanelCollection, Endpoint::PanelRecord
         => (new Address($this->common))->answer($route),
     };
   }

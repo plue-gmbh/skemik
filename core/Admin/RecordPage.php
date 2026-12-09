@@ -165,11 +165,8 @@ final readonly class RecordPage
   /** @return array<string, array{Entity, int}> by id, each with its page */
   private function page(Query $query, int $page): array
   {
-    $paged = new Query($query->type, $query->filters, $query->statuses, $query->locale, $query->sort,
-      $query->descending, $query->search, $page, $query->perPage, $query->searchIn, $query->searchThrough,
-      grouped: $query->grouped);
     $ids = [];
-    foreach ($this->entities->list($paged) as $entity) {
+    foreach ($this->entities->list($query->onPage($page)) as $entity) {
       $ids[$entity->id->value] = [$entity, $page];
     }
 

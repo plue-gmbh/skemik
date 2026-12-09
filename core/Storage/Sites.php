@@ -59,7 +59,7 @@ final readonly class Sites
   private function stated(string $clause, array $named): array
   {
     $statement = $this->db->prepare("select json_extract(e.props, '$.url') from entity e where " . $clause
-      . ' and e.deleted_at is null and ' . Query::PUBLIC
+      . ' and e.deleted_at is null and ' . StatusNow::PUBLIC
       . ' order by coalesce((select l.key from json_each(:locales) l where l.value = e.locale),'
       . ' json_array_length(:locales)), e.slug');
     $statement->execute([...$named, 'now' => $this->clock->now()->format(Clock::STORED),

@@ -45,7 +45,7 @@ final readonly class ChoicesHeld
   public function tokens(Account $account, Collection $collection, array $columns, Asked $asked): array
   {
     $outside = $this->authorizer->readsAsPublic($account, $collection->type);
-    /* Outside the scope the status is the reader's gate and no choice: counted beside it, a draft's values showed. */
+    /* Outside the scope the status is the reader's gate and no choice, so none is counted. */
     $parameters = [...($outside ? [] : ['status' => 'status']), 'locale' => 'locale', ...$this->selects($columns)];
     $whole = array_filter($parameters, $asked->whole(...));
     $held = $whole === [] ? [] : $this->counts->held($collection->type,

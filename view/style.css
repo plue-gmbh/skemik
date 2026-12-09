@@ -4187,7 +4187,8 @@ textarea[aria-busy="true"] {
   white-space: nowrap;
 }
 
-.view-switch.is-wide[data-feed-reader] button {
+.view-switch.is-wide[data-feed-reader] button,
+.view-switch.is-wide[data-feed-locale] button {
   font-size: 11.5px;
 }
 
@@ -4546,14 +4547,9 @@ textarea[aria-busy="true"] {
   }
 }
 
-@container paper (max-width: 400px) {
-  .collection-title .shape-host {
-    display: none;
-  }
-}
-
 @container paper (max-width: 480px) {
-  .page-head .shape-host {
+  .shape-collections,
+  .shape-type {
     display: none;
   }
 
@@ -6076,7 +6072,7 @@ a.spine-mono {
   margin: 0 0 9px;
 }
 
-.page-shape a,
+.shape-type a,
 .popover-source a {
   color: inherit;
 }

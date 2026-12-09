@@ -77,8 +77,6 @@ final readonly class Router
     'GET /robots.txt' => Endpoint::Robots,
     'GET /.well-known/security.txt' => Endpoint::SecurityText,
     'GET /manifest.webmanifest' => Endpoint::WebManifest,
-    'GET /feed-panel' => Endpoint::PanelCatalog,
-    'GET /feed-panel/{locale}' => Endpoint::PanelLocale,
     'GET /feed-panel/{locale}/{collection}[.fmt]' => Endpoint::PanelCollection,
     'GET /feed-panel/{locale}/{collection}/{slug}[.fmt]' => Endpoint::PanelRecord,
     'GET /feed' => Endpoint::FeedCatalog,

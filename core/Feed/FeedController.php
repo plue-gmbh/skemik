@@ -59,7 +59,7 @@ final readonly class FeedController
     private ?PublicFilter $fixed = null,
   ) {}
 
-  /* The same routes under a reading handed in: the admin's panel door, `/feed-panel/…`. */
+  /* A list's and a record's route under a reading handed in: the admin's panel door, `/feed-panel/…`. */
   public function as(PublicFilter $reading): self
   {
     return clone($this, ['fixed' => $reading]);

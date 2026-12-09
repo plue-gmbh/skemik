@@ -19,6 +19,7 @@ use Http\Csrf;
 use Http\Request;
 use Http\Response;
 use Profile\FieldDefinition;
+use Profile\LocaleMode;
 use Profile\Profile;
 use Profile\SchemaOrg;
 use Storage\Collection;
@@ -35,7 +36,8 @@ use Support\Template;
 use Support\Words;
 
 /* One collection in its view. The query bar is the same query the feed panel
-   shows as an address, less what a stranger is refused, parsed by `Feed\FeedRequest` and run by `Storage\Query`
+   shows as an address, the key's as the colleague reads and the stranger's less a status and
+   what a stranger is refused, parsed by `Feed\FeedRequest` and run by `Storage\Query`
    for the editor as for `GET /feed/{locale}/{collection}`, which makes every
    field's being filterable visible rather than merely true. Never public is a tag
    and not a toggle, since there is nothing to switch. The chosen view is kept per
@@ -91,35 +93,44 @@ final readonly class CollectionController
       'csrf' => $this->csrf->token()]);
 
     return $this->frame->around($account, $person, new Screen($collection->name, $main,
-      $this->feed($request, $collection), $collection->slug->value, $islands, $notice));
+      $this->feed($account, $request, $collection), $collection->slug->value, $islands, $notice));
   }
 
-  /* On a type that answers on every route, `locale` picks the route and narrows nothing there. The address
-     knows no row's language, so that narrowing stays the admin's, as `status` does. */
-  public function feed(Request $request, Collection $collection): FeedPanel
+  /* On a type that answers on every route, `locale` picks the route and narrows nothing there. A medium and
+     a dataset state their row's language, so the address asks theirs by name; no other such type's document
+     says it, and there that narrowing stays the admin's. A stranger reads the published alone, so only the
+     key's address carries a status. */
+  public function feed(Account $account, Request $request, Collection $collection): FeedPanel
   {
     $asked = $request->query('locale');
     $locale = array_find($this->settings->locales(), fn (Locale $each): bool => $each->tag === $asked)
       ?? $this->settings->locales()[0];
-    $query = array_filter($this->bar->dated($request, $collection)->without(...QueryBar::OWN)->query,
-      fn (string $name): bool => $this->strangerAsks($name, $request, $collection), ARRAY_FILTER_USE_KEY);
+    $query = $this->bar->dated($request, $collection)->without(...array_diff(QueryBar::OWN, ['status']))->query;
+    if ($asked === $locale->tag && $this->profile->byType($collection->type)->locale === LocaleMode::Both) {
+      $query['inLanguage'] = $asked;
+    }
+    $path = sprintf('/feed/%s/%s', $locale->tag, $collection->slug->value);
+    $public = $this->asks(array_diff_key($query, ['status' => true]),
+      $collection->carrying($this->filter->fields($collection)));
+    $keyed = $this->asks($query, $collection->carrying($this->rows->fields($account, $collection)));
 
-    return FeedPanel::at($request, sprintf('/feed/%s/%s%s', $locale->tag, $collection->slug->value,
-      $query === [] ? '' : '?' . http_build_query($query)), true);
+    return FeedPanel::at($request, $path . $public, true)->keyedAt($request->origin() . $path . $keyed);
   }
 
-  /* A stranger is refused a sort or a filter on a field the install withholds, so
-     the address carries neither: what the colleague sorts by need not leave. */
-  private function strangerAsks(string $name, Request $request, Collection $collection): bool
+  /** The query as a reader of these fields asks it. A sort or a filter on any other field is refused
+      there, so the address carries neither: what the colleague sorts by need not leave.
+      @param array<string, string> $query
+      @param Collection $read the collection carrying only the fields this reader reads */
+  private function asks(array $query, Collection $read): string
   {
-    $field = $name === 'sort' ? ltrim((string) $request->query('sort'), '-') : $name;
-    if (in_array($name, ['q', 'page', 'per_page'], true) || $field === 'slug') {
-      return true;
-    }
-    $names = array_map(fn (CollectionField $each): ?string => $this->schema->parameterName($each->key),
-      $this->filter->fields($collection));
+    $stated = $this->profile->byType($read->type)->locale->forks() ? ['inLanguage'] : [];
+    $names = ['slug', ...$stated, ...array_map(fn (CollectionField $each): ?string
+      => $this->schema->parameterName($each->key), $read->fields)];
+    $asked = array_filter($query, fn (string $value, string $name): bool
+      => in_array($name, ['q', 'page', 'per_page', 'status'], true)
+      || in_array($name === 'sort' ? ltrim($value, '-') : $name, $names, true), ARRAY_FILTER_USE_BOTH);
 
-    return in_array($field, $names, true);
+    return $asked === [] ? '' : '?' . http_build_query($asked);
   }
 
   /**
