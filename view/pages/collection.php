@@ -4,20 +4,23 @@ declare(strict_types=1);
 
 /* One collection (`Admin\CollectionController`): its name and fields in the head, and under it the query bar,
    which changes only what is seen, with the bar for what is ticked beneath it, since both act on what is in
-   view. The tools are one group, + New record, the grant badge and the views, and stay in sight as the view
-   scrolls, edged while they stick (`view/scripts/sticks.js`). The mark that saves the narrowing as a question
-   of the home screen, or deletes the one it is, stands in the query bar beside what narrows; its delete is a
-   form of its own here, since a form holds no second one. They are the page's own child, since a part
-   sticks no further than what holds it, and stand after the query bar, so Tab goes as a wide paper reads; a
-   narrow one orders them up by the stylesheet. The shape line is no heading, since the schema.org address it
-   leads with leaves the site, and a phone's width drops that address to keep the fields' counts whole.
-   What a delete just trashed is offered back over the view, where the delete lands.
+   view. The tools are one group, + New record, records from a spreadsheet, the grant badge and the views, and
+   stay in sight as the view scrolls, edged while they stick (`view/scripts/sticks.js`). The mark that saves
+   the narrowing as a question of the home screen, or deletes the one it is, stands in the query bar beside
+   what narrows; its delete is a form of its own here, since a form holds no second one. They are the page's
+   own child, since a part sticks no further than what holds it, and stand after the query bar, so Tab goes
+   as a wide paper reads; a narrow one orders them up by the stylesheet. The shape line is no heading, since
+   the schema.org address it leads with leaves the site, and a phone's width drops that address to keep the
+   fields' counts whole.
+   What a delete just trashed is offered back over the view, where the delete lands, and what a spreadsheet
+   left is said there, each misfit a line, since a sheet is mended from that list.
    Handed `$collection`, `$columns`, `$view`, `$glance`, `$timeline`, `$fixed`, `$rows`, `$page`,
    `$perPage`, `$items`, `$parameters`, `$narrowing`, `$narrowed`, `$filters`, `$named`, `$total`, `$all`,
    `$data`, `$spine`, `$creates`, `$public`, `$trashed`, `$trash`, the count or null, `$badges`, `$labels`,
-   `$until`, `$back`, `$firstLocale`, `$fields`, `$offers`, `$entries`, `$fielded`, `$question`, the saved
-   one this address is or null, `$csrf` and `$words`; the
-   library's `$uses`, `$limit`, `$uploads`, `$uploaded` and `$refused` may be left out. */
+   `$until`, `$back`, `$firstLocale`, `$fields`, `$offers`, `$entries`, `$fielded`, `$imported`, `$misfits`,
+   `$question`, the saved one this address is or null, `$limit` and `$bytes`, the most a file may hold as
+   said and as counted, `$csrf` and `$words`; the library's `$uses`, `$uploads`, `$uploaded` and `$refused`
+   may be left out. */
 
 if (!isset($template)) {
   return;
@@ -26,7 +29,6 @@ $uploads ??= false;
 $uploaded ??= [];
 $refused ??= [];
 $uses ??= [];
-$limit ??= '';
 $type = basename($collection->type);
 $shown = $words->get('collection.fields_count', ['n' => (string) count($columns)]);
 $letOut = $words->get('collection.public_count',
@@ -73,6 +75,20 @@ $current = $words->get('collection.view_menu', ['view' => $words->get('view.' . 
 <?php endif ?>
 <?php if ($fielded !== ''): ?>
   <p class="page-note is-done" role="status"><?= $template->escape($fielded) ?></p>
+<?php endif ?>
+<?php if ($imported !== ''): ?>
+  <p class="page-note is-done" role="status"><?= $template->escape($imported) ?></p>
+<?php endif ?>
+<?php if ($misfits !== []): ?>
+  <div class="page-note is-refused" role="alert"><?= $template->escape(array_shift($misfits)) ?>
+<?php if ($misfits !== []): ?>
+    <ul class="misfits" tabindex="0">
+<?php foreach ($misfits as $misfit): ?>
+      <li><?= $template->escape($misfit) ?></li>
+<?php endforeach ?>
+    </ul>
+<?php endif ?>
+  </div>
 <?php endif ?>
 <?php foreach ($uploaded as $sentence): ?>
   <p class="page-note is-done" role="status"><?= $template->escape($sentence) ?></p>
@@ -125,6 +141,11 @@ $current = $words->get('collection.view_menu', ['view' => $words->get('view.' . 
       title="<?= $template->escape($add) ?>"><?= $template->render('partials/icon', ['name' => 'plus']) ?><span
       class="visually-hidden"><?= $template->escape($add) ?></span></button>
 <?php endif ?>
+<?php if ($creates): $import = $words->get('import.add') ?>
+    <button type="button" class="tool-button" aria-haspopup="dialog" data-dialog="import"
+      title="<?= $template->escape($import) ?>"><?= $template->render('partials/icon', ['name' => 'import']) ?><span
+      class="visually-hidden"><?= $template->escape($import) ?></span></button>
+<?php endif ?>
 <?php if ($uploads): $upload = $words->get('media.upload_up_to', ['limit' => $limit]) ?>
     <label class="tool-button upload-button"
       title="<?= $template->escape($upload) ?>"><?= $template->render('partials/icon', ['name' => 'upload']) ?><span
@@ -146,6 +167,10 @@ $current = $words->get('collection.view_menu', ['view' => $words->get('view.' . 
   'spine' => $spine, 'items' => $items, 'add' => $add, 'firstLocale' => $firstLocale, 'glance' => $glance,
   'timeline' => $timeline, 'uses' => $uses, 'uploads' => $uploads, 'limit' => $limit]) ?>
   </div>
+<?php if ($creates): ?>
+<?= $template->render('partials/import-dialog', ['words' => $words, 'collection' => $collection,
+  'locale' => $parameters['locale'] ?? $firstLocale, 'limit' => $limit, 'bytes' => $bytes, 'csrf' => $csrf]) ?>
+<?php endif ?>
 <?php if ($trash !== null): ?>
   <p class="trash-link"><a
     href="/trash/<?= $template->escape($collection->slug->value) ?>"><?= $template->render('partials/icon',

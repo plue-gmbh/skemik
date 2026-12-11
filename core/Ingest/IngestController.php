@@ -165,7 +165,7 @@ final readonly class IngestController
   private function document(Request $request): array
   {
     try {
-      $document = $this->json->decode($request->upload === null ? $request->body
+      $document = $this->json->decode($request->upload === null ? $request->body()
         : (string) $request->form('document'));
     } catch (JsonFailed) {
       throw MalformedValue::notA('a JSON object', 'the body');

@@ -93,11 +93,11 @@ final readonly class FieldController
     $collection = $this->managed($request, $slug);
     $type = $this->profile->byType($collection->type);
     $held = $this->held($collection, $key);
-    parse_str($request->body, $sent);
-    $feed = $type->reach === Reach::Public && (is_string($sent['feed'] ?? null) ? $sent['feed'] === '1' : $held->feed);
+    $sent = $request->bodyForm();
+    $feed = $type->reach === Reach::Public && (isset($sent['feed']) ? $sent['feed'] === '1' : $held->feed);
     $fields = array_map(fn (CollectionField $each): CollectionField => $each->key === $key
       ? new CollectionField($key, $feed) : $each, $collection->fields);
-    $move = is_string($sent['move'] ?? null) ? $sent['move'] : '';
+    $move = $sent['move'] ?? '';
     $this->collections->save($collection->carrying(
       $move === '' ? $fields : $this->moved($fields, $key, $move === 'left' ? -1 : 1)));
     if ($feed !== $held->feed) {

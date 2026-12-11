@@ -118,12 +118,16 @@ final readonly class Validator
     return $this->checkValue($field, $value);
   }
 
-  /** @return list<Violation> */
+  /** Each says which of the field's values it was met in, `row`, which no sentence names and a
+      spreadsheet's screen finds the line by.
+      @return list<Violation> */
   private function checkEach(FieldDefinition $field, array $values): array
   {
     $violations = [];
-    foreach ($values as $value) {
-      $violations = [...$violations, ...$this->checkValue($field, $value)];
+    foreach (array_values($values) as $place => $value) {
+      foreach ($this->checkValue($field, $value) as $found) {
+        $violations[] = new Violation($found->field, $found->reason, [...$found->values, 'row' => (string) $place]);
+      }
     }
 
     return $violations;

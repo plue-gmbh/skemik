@@ -10,7 +10,10 @@ namespace Domain;
    so a key's script reads what it always read. What only a developer or a
    key's script reads, the profile against the vocabulary, a payload's shape,
    an exception's message, is `Stated` and stays as it was said, as does a
-   sentence its screen already worded (`Admin\SpineEdits`). */
+   sentence its screen already worded (`Admin\SpineEdits`). Those from `NoRecordAt`
+   to `NotItsLanguage` are a write's refusals a spreadsheet's screen says too, and
+   those from `NotUtf8` to `CalledAlike` a spreadsheet's own (`Ingest\Table`),
+   which only a screen says. */
 enum Reason: string
 {
   case Required = 'required';
@@ -52,7 +55,27 @@ enum Reason: string
   case NotShown = 'not {kinds}/ where the file is shown as one';
   case KeyNotNamed = 'a key {type} does not name';
   case EdgeNotNamed = 'an edge {type} does not name';
+  case NoRecordAt = 'not a record at: {address}';
+  case NotInSet = 'not a term in the set {set}: {address}';
+  case NotOfClass = 'not a file of the class {classes}: {address}';
+  case NotATarget = 'not a {targets} for {key}: {address}';
+  case NoSuchCode = 'not a code of a term in the set {set}: {code}';
+  case NotAQualifier = 'not a qualifier on {predicate} → {type}: {key}';
+  case NotItsLanguage = 'not the language of this record: {language}';
   case Stale = 'derived by an older version';
+  case NotUtf8 = 'not UTF-8';
+  case QuoteOpen = 'a cell in row {line} starts with " and does not end with it';
+  case NoHeader = 'no first row naming the columns';
+  case NoSuchColumn = 'not a column {type} has';
+  case ColumnTwice = 'a column named twice';
+  case NotNamed = 'under no column the header names';
+  case Stands = 'an address, and a table adds new records alone, each addressed by its name';
+  case NoCell = 'fits no cell of a table, and is written on its record';
+  case OneEdge = 'the words of one reference, where its cell names none or several';
+  case RowsApart = 'rows, written in the columns of their keys';
+  case TooMany = 'more than {most} records in one table';
+  case NotCalled = 'the name of no record this field takes: {name}';
+  case CalledAlike = 'the name of several records, which their addresses tell apart: {name}';
   case Stated = '{sentence}';
 
   /* The words' key under `violation.`, `NotDialled` as `not_dialled`. */

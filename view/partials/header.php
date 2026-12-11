@@ -9,8 +9,9 @@ declare(strict_types=1);
    admin has no light/dark switch but three materials, chrome, paper and terminal,
    each a scope redefining the same tokens in `view/style.css`, so a region says
    its role by its material; the scope sets `color` too, or inherited text keeps
-   the paper's ink. Handed `$menu`, `$own`, the address of the reader's own record
-   or null, `$sites`, `$feed`, `$csrf` and `$words`. */
+   the paper's ink. A mail's switch is the account's own, so it stands in the menu
+   and on no settings screen, under one row, being set once and rarely again.
+   Handed `$menu`, `$own`, the reader's own address or null, `$sites`, `$feed`, `$csrf` and `$words`. */
 
 if (!isset($template)) {
   return;
@@ -50,17 +51,33 @@ $who = $own === null ? 'p class="account-who"' : 'a class="account-who" href="' 
   <details class="account">
     <summary><?= $avatar ?><span class="account-name"><?= $template->escape($menu->name) ?></span></summary>
     <div class="account-menu">
+      <span class="popover-arrow" data-side="under" aria-hidden="true"></span>
       <p class="account-label"><?= $template->escape($words->get('header.logged_in')) ?></p>
       <<?= $who ?>><?= $avatar ?><span class="account-lines"><b><?= $template->escape($menu->name) ?></b><span
         class="account-email"><?= $template->escape($menu->email) ?></span></span></<?= strtok($who, ' ') ?>>
+<?php if ($menu->mails !== []): ?>
+      <details class="account-mails">
+        <summary id="account-mails"><?= $template->escape($words->get('header.mails')) ?></summary>
+        <form method="post" action="/mails" aria-labelledby="account-mails">
+          <input type="hidden" name="_csrf" value="<?= $template->escape($csrf) ?>">
+<?php foreach ($menu->mails as $mail): ?>
+          <button type="submit" class="account-mail" role="switch" aria-checked="<?= $mail->on ? 'true' : 'false' ?>"
+            name="<?= $mail->on ? 'off' : 'on' ?>" value="<?= $template->escape($mail->kind->value) ?>"><span
+            class="switch<?= $mail->on ? ' is-on' : '' ?>" aria-hidden="true"><i></i></span><?=
+            $template->escape($mail->label) ?></button>
+<?php endforeach ?>
+        </form>
+      </details>
+<?php endif ?>
       <form method="post" action="/logout">
         <input type="hidden" name="_csrf" value="<?= $template->escape($csrf) ?>">
         <button type="submit"><?= $template->escape($words->get('header.logout')) ?></button>
-        <button type="submit" name="everywhere" value="1" aria-describedby="account-others"<?= $menu->others === 0
-          ? ' disabled' : '' ?>><?= $template->escape($words->get('header.logout_everywhere')) ?></button>
-        <p class="account-others"
-          id="account-others"><?= $template->escape($words->get(match ($menu->others) { 0 => 'header.others_none',
-          1 => 'header.other', default => 'header.others' }, ['n' => (string) $menu->others])) ?></p>
+<?php if ($menu->others > 0): ?>
+        <button type="submit" name="everywhere" value="1" aria-describedby="account-others"><?= $template->escape(
+          $words->get('header.logout_everywhere')) ?></button>
+        <p class="account-others" id="account-others"><?= $template->escape($words->get($menu->others === 1
+          ? 'header.other' : 'header.others', ['n' => (string) $menu->others])) ?></p>
+<?php endif ?>
       </form>
     </div>
   </details>

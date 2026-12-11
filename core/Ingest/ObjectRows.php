@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Ingest;
 
 use Domain\Exceptions\MalformedValue;
+use Domain\Reason;
 use Feed\Spelling;
 use Feed\Targets;
 use Profile\FieldDefinition;
@@ -42,11 +43,16 @@ final readonly class ObjectRows
     $object = $this->profile->referring($field);
     $kinds = $this->profile->valueObject((string) $field->ref);
     $rows = $rows !== [] && !array_is_list($rows) ? [$rows] : $rows;
+    foreach ($rows as $place => $row) {
+      try {
+        $rows[$place] = is_array($row)
+          ? Spelling::heldRow($kinds, $this->tokened($kinds, $this->row($object, $row)), $this->origin) : $row;
+      } catch (MalformedValue $refusal) {
+        throw $refusal->inRow((int) $place);
+      }
+    }
 
-    return array_map(fn (mixed $row): mixed
-      => is_array($row) ? Spelling::heldRow($kinds, $this->tokened($kinds, $this->row($object, $row)), $this->origin)
-        : $row,
-      $rows);
+    return $rows;
   }
 
   /** @param array<array-key, mixed> $row @return array<array-key, mixed> */
@@ -91,10 +97,12 @@ final readonly class ObjectRows
   {
     $record = $this->targets->at($address);
     if ($record === null || !($this->reads)($record)) {
-      throw MalformedValue::named('record at', $address);
+      throw MalformedValue::because(Reason::NoRecordAt,
+        ['address' => $address, 'key' => (string) $object->reference]);
     }
     if (!$this->schema->takes($object->targets, $record->typeName())) {
-      throw MalformedValue::named(implode(' or ', $object->targets) . ' for ' . $object->reference, $address);
+      throw MalformedValue::because(Reason::NotATarget, ['targets' => implode(' or ', $object->targets),
+        'key' => (string) $object->reference, 'address' => $address]);
     }
 
     return $record->id->value;

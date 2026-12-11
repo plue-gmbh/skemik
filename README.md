@@ -1,6 +1,6 @@
 # Skemik
 
-![Version 1.1.5](https://img.shields.io/badge/version-1.1.5-1f6feb)
+![Version 1.2.0](https://img.shields.io/badge/version-1.2.0-1f6feb)
 ![Licence BUSL-1.1](https://img.shields.io/badge/licence-BUSL--1.1-6e7781)
 ![PHP 8.5 or newer](https://img.shields.io/badge/PHP-8.5%2B-777bb4)
 
@@ -10,7 +10,7 @@ before you start. There is no empty tool to design first and no column called
 `Date2`. What an organisation keeps is stored once. Everything that works with
 it reads it there and writes it back there, at one address.
 
-![Skemik's admin](https://releases.skemik.org/screenshot.jpg?1.1.5)
+![Skemik's admin](https://releases.skemik.org/screenshot.jpg?1.2.0)
 
 The demo install's events, read with no key:
 
@@ -21,7 +21,7 @@ curl https://demo.skemik.org/feed/en-GB/events
 Get the [newest release](https://github.com/plue-gmbh/skemik/releases):
 
 ```sh
-wget https://releases.skemik.org/skemik-1.1.5.zip
+wget https://releases.skemik.org/skemik-1.2.0.zip
 ```
 
 Copy its folder's contents into your domain root and open `/install`.
@@ -486,11 +486,13 @@ orders is one mail. What arrives within that hour is mailed with the first
 request after it. A failure logged while answering a request is mailed to
 whoever reads the error log, once an hour at most, so a burst of failures is
 one mail. An update installed or refused is mailed to whoever runs updates, a
-refusal only the first time. A mail holds a count or a version and links a
-screen, never a record's value or its address, so what a message says stays in
-the install. It leaves through the relay or the host's `mail()`, as a login
-code does, and a mail that fails is a line of the error log, never a mail about
-it.
+refusal only the first time. Each colleague switches a kind off for themselves
+in the account menu: one who switched the orders off is not mailed, and the
+colleague beside them is. The home screen of the one who switched counts on. A
+mail holds a count or a version and links a screen, never a record's value or
+its address, so what a message says stays in the install. It leaves through the
+relay or the host's `mail()`, as a login code does, and a mail that fails is a
+line of the error log, never a mail about it.
 
 **The release's files are compared with its `SHA256SUMS` once a day**, and at
 once after an update. A file changed, a file missing, or a file added where
@@ -1065,6 +1067,18 @@ its date rather than quietly showing less. A colleague logged into the admin
 reads `/feed` as a stranger does. The address never reads a session, and a
 draft is seen in the admin.
 
+A list's `.csv` is one table, and a record's is its row. The first row names
+each column as the address filters by it: `@id` for the record's address, then
+`name`, `worksFor`, and a value object's keys each in a column of their own,
+`postalCode`. Where a key is spelt like a field of the type itself, its column
+adds the property, so an event has `url` and `location.url`. A type with a
+record per language adds `inLanguage`, `translationOfWork` and
+`workTranslation`. A cell names an edge by its address, `organizations/acme`,
+and never carries the edge's own words. Several values stand in one cell with
+a comma between them, and a value holding a comma stands in double quotes
+there. The file starts with a byte order mark, so a spreadsheet opens it as
+UTF-8, and a cell a spreadsheet would read as a formula starts with `'`.
+
 ### The profile
 
 `/feed/{locale}/profile` is what every collection can hold, the same to every
@@ -1294,6 +1308,50 @@ way, from its `orderNumber`, `identifier` and `reservationId`.
   branch, since a `LocalBusiness` is one. An invoice number under its
   `provider` and a term's code in its set are held once too, and a second is
   refused with `422` naming the field.
+
+- **A spreadsheet's rows come in on the collection's screen**, from a
+  colleague who writes that collection, and never through a key. The file is
+  CSV in UTF-8, its cells parted by commas or by semicolons. A cell that
+  starts with a quote ends with one, or the file is refused whole, since a
+  quote left open would read the rows after it into that cell. Its first row
+  names the columns as the collection's own `.csv` does. The screen hands a
+  template, that first row with the columns a row may fill, parted by commas
+  for a colleague whose screen is English and by semicolons for every other,
+  as their spreadsheet program opens it. Each row lands as a new draft,
+  checked as a key's write is and logged under the colleague's name. Either
+  every row fits or none is written, and the refusal names each misfit by its
+  row and its column. A file holds 1000 records at most, and a longer one is
+  refused whole, to be added in parts. A column the collection does not carry
+  is refused and never mapped to another. A row naming an `@id` is refused,
+  since a new record takes its address from its name, so a collection's own
+  table added back changes nothing. A number the document computes is passed
+  over. A reference is the record's address, `organizations/acme`, or what the
+  record is called, in any case, where that names one record the colleague
+  reads. A name of none is refused and so is a name of several, which their
+  addresses tell apart. A term is its code or its name in the field's set. An
+  edge's own words stand in columns beside its reference, named by both,
+  `memberOf.membershipNumber` or `worksFor.roleName`, where the cell names one
+  record. The template lists a membership's number and points, and a header
+  may name the others. A field of rows has a column for each key of a row,
+  `step.name` and `step.text`, and the template lists them. A line filling
+  only such columns adds its rows to the record above it, so an order stands
+  on one line and each further item on the next. The field's one cell, as the
+  collection's own table writes it, is refused filled. A translation's link
+  fits no cell, and is made on the record. The byte order mark and the `'`
+  before a cell written like a formula are taken off again. A cell is read as
+  a spreadsheet program leaves it. A phone number loses its spaces, hyphens,
+  slashes and brackets, so `+49 (0)30 1234-5` lands as `+493012345`. A day may
+  be written `12.10.2027`. A time without an offset, `2027-03-01T10:00` or
+  `12.10.2027 14:30`, is the install's wall time. A number may carry a decimal
+  comma. A boolean is `true`, `1`, the program's own word, `WAHR`, or the word
+  the colleague's screen shows, *Ja*. A time of day may be `8:00`. A fixed
+  list's value is its code in any case, or the word the colleague's screen
+  shows for it, *Geplant* for `EventScheduled`, where that names one value.
+  What could mean two values is refused in its cell and never guessed, as
+  `10/12/2027` and `1,234` are, and so is a phone number without its `+`. A
+  point is always the decimal's, as the address writes a number, so `1.234`
+  is never read as a thousand. The same file added twice doubles its rows.
+  Publishing the drafts stays a person's, ticked as a page.
 
 - **A refusal names what was missing.** `401` is a missing, revoked or expired
   key alike. `403` names the field no grant covers, and is asked before the

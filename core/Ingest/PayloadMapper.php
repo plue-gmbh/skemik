@@ -7,23 +7,16 @@ namespace Ingest;
 use Domain\EntityId;
 use Domain\Exceptions\MalformedValue;
 use Domain\Locale;
-use Domain\Relation;
 use Domain\Slug;
 use Domain\Violation;
-use Feed\Spelling;
 use Feed\Targets;
 use Http\Route;
 use Profile\FieldDefinition;
-use Profile\FieldKind;
 use Profile\Profile;
 use Profile\SchemaOrg;
-use Profile\TypeDefinition;
 use Profile\WrittenBy;
 use Storage\Collection;
-use Storage\CollectionField;
 use Storage\CollectionStore;
-use Support\Clock;
-use Support\Markup;
 
 /* Maps a JSON-LD or plain JSON body onto profile fields, as the exact inverse
    of `Feed\JsonLd`: a record from a dump posted straight back is an equal
@@ -31,10 +24,9 @@ use Support\Markup;
    the feed writes it, `@type` the collection's and a kind `additionalType`, the
    language the record's where the type forks (`Payload`) and the field it
    names on any other. What is computed at emit is dropped, since nothing stores
-   it. An instant with an offset is converted to UTC; one without is refused by
-   the `Validator` rather than read in the install's zone, since an agent is not
-   a person at the editor. A property no field of the type declares is refused by
-   name: kept, it would be stored where no document and no screen shows it. */
+   it. A property no field of the type declares is refused by name: kept, it
+   would be stored where no document and no screen shows it. What each field was
+   sent is read to what is stored by `Values`. */
 final readonly class PayloadMapper
 {
   /* Read beside the fields, or passed over. */
@@ -46,9 +38,7 @@ final readonly class PayloadMapper
     private SchemaOrg $schema,
     private Targets $targets,
     private CollectionStore $collections,
-    private ObjectRows $rows,
-    private Edges $edges,
-    private string $origin,
+    private Values $values,
     private \Closure $reads,
   ) {}
 
@@ -88,8 +78,8 @@ final readonly class PayloadMapper
     foreach ($document as $property => $raw) {
       try {
         $found = $this->fieldsOf($collection, (string) $property, $raw);
-        $values = [...$values, ...$this->values($collection, $found)];
-        $relations = [...$relations, ...$this->relations($collection, $subject, $found)];
+        $values = [...$values, ...$this->values->stored($collection, $found)];
+        $relations = [...$relations, ...$this->values->relations($collection, $subject, $found)];
       } catch (MalformedValue $refusal) {
         $refused[] = Violation::stated((string) $property, $refusal->getMessage());
       }
@@ -169,38 +159,6 @@ final readonly class PayloadMapper
       ...($objects === [] ? [] : $this->flattened($collection, $carried, $one($objects)))];
   }
 
-  /** @param array<string, mixed> $found
-      @return array<string, string|int|float|bool|array<array-key, mixed>|null> */
-  private function values(Collection $collection, array $found): array
-  {
-    $type = $this->profile->byType($collection->type);
-    $values = [];
-    foreach ($found as $key => $raw) {
-      $field = $this->carried($collection, $type, $key);
-      if (!$field->cardinality->isEdge()) {
-        $values[$key] = $this->stored($field, $raw);
-      }
-    }
-
-    return $values;
-  }
-
-  /** @param array<string, mixed> $found
-      @return array<string, list<Relation>> by predicate */
-  private function relations(Collection $collection, EntityId $subject, array $found): array
-  {
-    $type = $this->profile->byType($collection->type);
-    $relations = [];
-    foreach ($found as $key => $raw) {
-      $field = $this->carried($collection, $type, $key);
-      if ($field->cardinality->isEdge()) {
-        $relations[(string) $this->schema->propertyName($key)] = $this->edges->relations($field, $subject, $raw);
-      }
-    }
-
-    return $relations;
-  }
-
   /** `Feed\JsonLd`'s assembly in reverse: one nested object back into the fields it was assembled
       from, a key no field of this property carries being the one its object
       shares with the type's other amounts (an invoice's currency). A `null`
@@ -234,63 +192,5 @@ final readonly class PayloadMapper
     }
 
     return $fields;
-  }
-
-  /* A field the collection does not carry would be stored where no screen shows
-     it. The refusal names it as the document spelt it, not as it is stored. */
-  private function carried(Collection $collection, TypeDefinition $type, string $key): FieldDefinition
-  {
-    $held = array_any($collection->fields, fn (CollectionField $field): bool => $field->key === $key);
-    $field = $held ? $type->field($key) : null;
-
-    return $field ?? throw MalformedValue::named('field of ' . $collection->name,
-      $this->schema->propertyName($key) ?? $key);
-  }
-
-  /** @return string|int|float|bool|array<array-key, mixed>|null */
-  private function stored(FieldDefinition $field, mixed $raw): string|int|float|bool|array|null
-  {
-    $single = $field->repeatable && $field->kind !== FieldKind::Objects
-      && !(is_array($raw) && array_is_list($raw));
-
-    return match (true) {
-      $raw === '' || $raw === null => null,
-      $single => [Spelling::held($field, $this->rows->held($field, $raw), $this->origin)],
-      $field->kind === FieldKind::Objects && is_array($raw) => $this->rows->stored($field, $raw),
-      $this->instant($field, $raw) => $this->utc((string) $raw),
-      $field->kind === FieldKind::Markdown && is_string($raw) => $this->linked($raw),
-      default => Spelling::held($field, $this->rows->held($field, $raw), $this->origin),
-    };
-  }
-
-  /* A text's link to a record the key reads is held by its id, as the admin
-     writes one, so a dump posted back links as it did and a slug change breaks
-     nothing; one the key does not read stays the address it sent. */
-  private function linked(string $markdown): string
-  {
-    return Markup::relinked($markdown, function (string $address): string {
-      $record = $this->targets->at($address);
-
-      return $record !== null && ($this->reads)($record) ? Markup::RECORD . $record->id->value : $address;
-    });
-  }
-
-  /* A day is kept as the day it is, where the field takes one. */
-  private function instant(FieldDefinition $field, mixed $raw): bool
-  {
-    return is_string($raw) && ($field->kind === FieldKind::DateTime
-      || ($field->kind === FieldKind::DateOrTime && str_contains($raw, 'T')));
-  }
-
-  /* A fraction of a second is dropped, since an instant is held to the second
-     and JavaScript's `toISOString()` always sends one. */
-  private function utc(string $sent): string
-  {
-    $whole = (string) preg_replace('/^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)\.\d+(?=Z$|[+-]\d\d:\d\d$)/', '$1', $sent);
-    $instant = \DateTimeImmutable::createFromFormat(\DATE_ATOM, $whole);
-
-    return $instant === false || $instant->format(\DATE_ATOM) !== $whole
-      ? $whole
-      : $instant->setTimezone(new \DateTimeZone('UTC'))->format(Clock::STORED);
   }
 }

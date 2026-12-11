@@ -48,7 +48,7 @@ final readonly class Rewrite
       }
       $this->db->commit();
     } catch (\Throwable $failure) {
-      $this->db->rollBack();
+      $this->db->inTransaction() && $this->db->rollBack();
       throw $failure;
     }
   }

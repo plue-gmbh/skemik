@@ -24,7 +24,8 @@ final readonly class Transaction
       $work();
       $db->commit();
     } catch (\Throwable $failure) {
-      $db->rollBack();
+      /* SQLite ends the transaction itself on a full disk, and a rollback of none would throw over the cause. */
+      $db->inTransaction() && $db->rollBack();
       throw $failure;
     }
   }

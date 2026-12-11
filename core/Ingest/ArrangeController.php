@@ -97,7 +97,7 @@ final readonly class ArrangeController
   private function variables(Request $request): array
   {
     try {
-      $document = $this->json->decode($request->body);
+      $document = $this->json->decode($request->body());
     } catch (JsonFailed) {
       throw MalformedValue::notA('a JSON object', 'the body');
     }

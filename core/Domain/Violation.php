@@ -12,7 +12,8 @@ namespace Domain;
    since it is the code's doing and never the row's. */
 final readonly class Violation
 {
-  /** @param array<string, string> $values what the reason's names stand for, `key` => `telephone` */
+  /** @param array<string, string> $values what the reason's names stand for, `key` => `telephone`, and
+        where in a field of several it was met, `row` from 0 and `key`, which no sentence need name */
   public function __construct(
     public string $field,
     public Reason $reason,

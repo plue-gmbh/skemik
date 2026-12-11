@@ -27,6 +27,7 @@ final readonly class Backup
   private const NAME = '/^(\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2})Z-(daily|manual|restore|update)$/';
   private const REPORT = 'daily.json';
   private const LOCK = 'daily.lock';
+  private const STALE_SECONDS = 3600;
 
   public function __construct(
     private string $data,
@@ -43,6 +44,9 @@ final readonly class Backup
 
   public function take(Occasion $occasion): Snapshot
   {
+    /* As long as the database is large, and a limit met mid-copy meets no `catch`: what `sweep` clears. */
+    function_exists('set_time_limit') && set_time_limit(0);
+    $this->sweep();
     $at = $this->free($occasion);
     $name = $at->format(self::STAMP) . '-' . $occasion->value;
     $part = $this->folder() . '/' . $name . '.part';
@@ -51,9 +55,7 @@ final readonly class Backup
     mkdir($part, 0700, true)
       || throw SnapshotFailed::writing($name, new \RuntimeException('could not make ' . $part));
     try {
-      $this->linkTree($this->data . '/holdings/media', $part . '/holdings/media');
-      $this->db->prepare('vacuum into ?')->execute([$part . '/holdings/data.sqlite']);
-      $this->forgetRates($part . '/holdings/data.sqlite');
+      $this->copy($part . '/holdings');
       rename($part, $folder) || throw new \RuntimeException('could not rename ' . $part);
     } catch (\Throwable $failure) {
       $this->remove($part);
@@ -187,6 +189,24 @@ final readonly class Backup
       return link($from, $to);
     } finally {
       restore_error_handler();
+    }
+  }
+
+  private function copy(string $to): void
+  {
+    $this->linkTree($this->data . '/holdings/media', $to . '/media');
+    $this->db->prepare('vacuum into ?')->execute([$to . '/data.sqlite']);
+    $this->forgetRates($to . '/data.sqlite');
+  }
+
+  /* The folder of a take the host cut off, an hour on: a younger one may be a take running beside this one. */
+  private function sweep(): void
+  {
+    $stale = $this->clock->now()->getTimestamp() - self::STALE_SECONDS;
+    foreach (glob($this->folder() . '/*.part', GLOB_ONLYDIR) ?: [] as $left) {
+      if ((int) filemtime($left) < $stale) {
+        $this->remove($left);
+      }
     }
   }
 

@@ -17,5 +17,7 @@ return [
   'grant.reissue_hint' => 'Ein neuer Schlüssel unter diesem Namen, mit dem Angekreuzten und nicht mehr. Der bisherige gilt bis zu seinem Datum weiter, ausser er wird hier gesperrt.',
   'media.lost' => 'Die Datei kam nicht an. Grösser als {limit} nimmt dieser Server nicht an.',
   'media.none' => 'Es kam keine Datei an. Grösser als {limit} nimmt dieser Server nicht an.',
+  'violation.not_called' => 'kein Datensatz, den dieses Feld annimmt, heisst „{name}“',
+  'violation.called_alike' => 'mehrere Datensätze heissen „{name}“ – bitte die Adresse des gemeinten angeben',
   'media.too_large' => '„{name}“ ist grösser als {limit} – mehr nimmt dieser Server nicht an.',
 ];

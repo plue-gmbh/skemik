@@ -11,6 +11,7 @@ use Admin\EdgeEdits;
 use Admin\FieldController;
 use Admin\FieldEdits;
 use Admin\HeldTargets;
+use Admin\ImportController;
 use Admin\MediaController;
 use Admin\Pointers;
 use Admin\Prose;
@@ -25,9 +26,18 @@ use Admin\SpineEdits;
 use Admin\TermMaker;
 use Admin\TranslationController;
 use Admin\TrashController;
+use Auth\Account;
+use Domain\Entity;
+use Feed\Columns;
 use Http\Endpoint;
 use Http\Response;
 use Http\Route;
+use Ingest\Cell;
+use Ingest\Edges;
+use Ingest\ObjectRows;
+use Ingest\Table;
+use Ingest\TableCells;
+use Ingest\Values;
 use Storage\Found;
 use Storage\Trash;
 
@@ -52,6 +62,10 @@ final readonly class Records
       Endpoint::Record => $this->recordController()->show($account(), $common->requirePerson(),
         $common->request, $segment('collection'), $segment('slug')),
       Endpoint::RecordCreate => $this->recordController()->create($account(), $common->request,
+        $segment('collection')),
+      Endpoint::RecordsImport => $this->importController($account())->take($account(), $common->request,
+        $segment('collection')),
+      Endpoint::RecordsTemplate => $this->importController($account())->template($account(),
         $segment('collection')),
       Endpoint::RecordPatch => $this->recordController()->patch($account(), $common->request,
         $segment('collection'), $segment('id')),
@@ -137,6 +151,23 @@ final readonly class Records
         $common->request->origin()),
       $this->spineEdits(), $this->dialog(), $this->recordWords(), $common->profile, $common->settings,
       $common->uuid, $common->clock, $common->csrf, $common->template, $common->words, $common->db);
+  }
+
+  /* A row names its targets as the colleague sending it reads them, as a key's write names a key's. */
+  private function importController(Account $account): ImportController
+  {
+    $common = $this->common;
+    $origin = $common->request->origin();
+    $reads = fn (Entity $target): bool => $common->rows->readable($account, $target);
+    return new ImportController($this->collectionController(), $common->authorizer,
+      new Table($common->profile, $common->schema, new Columns($common->profile, $common->schema),
+        new TableCells($common->profile, $common->schema,
+          new Cell($common->clock, $common->terms, $common->words), $common->targets, $reads), $origin),
+      new Values($common->profile, $common->schema, $common->targets,
+        new ObjectRows($common->profile, $common->schema, $common->targets, $reads, $origin),
+        new Edges($common->schema, $common->predicates, $common->targets, $reads), $origin, $reads),
+      $common->validator, $common->showing(), $common->entities, $common->profile, $common->settings,
+      $common->session, $common->uuid, $common->clock, $common->csrf, $common->words, $common->db);
   }
 
   private function translationController(): TranslationController

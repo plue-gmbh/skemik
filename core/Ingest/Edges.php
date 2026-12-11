@@ -8,6 +8,7 @@ use Domain\EntityId;
 use Domain\Exceptions\MalformedValue;
 use Domain\LocalisedText;
 use Domain\Props;
+use Domain\Reason;
 use Domain\Relation;
 use Feed\Targets;
 use Profile\Cardinality;
@@ -106,11 +107,11 @@ final readonly class Edges
   {
     $record = $this->targets->at($address);
     if ($record === null || !($this->reads)($record)) {
-      throw MalformedValue::named('record at', $address);
+      throw MalformedValue::because(Reason::NoRecordAt, ['address' => $address]);
     }
     $misfit = $this->targets->misfit($field, $record);
     if ($misfit !== null) {
-      throw MalformedValue::named($misfit, $address);
+      throw MalformedValue::because($misfit->reason, [...$misfit->values, 'address' => $address]);
     }
     $term = $record->typeName() === 'DefinedTerm' ? $record->props->string('term_code') : null;
 
@@ -125,7 +126,7 @@ final readonly class Edges
   {
     $term = $this->targets->term($set, $code);
     if ($term === null || !($this->reads)($term)) {
-      throw MalformedValue::named('code of a term in the set ' . $set, $code);
+      throw MalformedValue::because(Reason::NoSuchCode, ['set' => $set, 'code' => $code]);
     }
 
     return [$term->id, 'DefinedTerm', $code];

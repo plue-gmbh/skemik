@@ -151,6 +151,19 @@ final readonly class Authorizer
     return !$account->read->allows(basename($type));
   }
 
+  /* Whom a kind of mail is for, and so who is offered its switch: a line's is
+     for whoever reads its type as staff, the scope its line is counted in, the
+     other two for whoever may open the screen they link. */
+  public function mailed(Account $account, MailKind $kind): bool
+  {
+    $type = $kind->type();
+    if ($type !== null) {
+      return $account->disabledAt === null && !$this->readsAsPublic($account, $type);
+    }
+
+    return $account->can($kind === MailKind::Failures ? Capability::ReadLog : Capability::RunUpdate);
+  }
+
   public function requireAccount(): Account
   {
     return $this->current() ?? throw NotAuthenticated::human();

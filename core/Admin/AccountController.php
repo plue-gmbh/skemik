@@ -98,8 +98,7 @@ final readonly class AccountController
   {
     $this->guard($request);
     $held = $this->accounts->find($id);
-    parse_str($request->body, $parsed);
-    $sent = array_filter($parsed, is_string(...));
+    $sent = $request->bodyForm();
     $unfit = $this->unfit($sent);
     if ($unfit !== null) {
       return $this->refused($unfit);
@@ -109,7 +108,7 @@ final readonly class AccountController
 
     return $this->answered(function () use ($held, $sent, $role, $write, $read, $disabled): array {
       $saved = new Account($held->id, $held->person, $sent['email'] ?? '', $role,
-        $write, $read, $held->createdAt, $held->lastLoginAt, $disabled);
+        $write, $read, $held->createdAt, $held->lastLoginAt, $disabled, $held->mailsOff);
       $this->accounts->save($saved);
       $this->ended($held, $saved);
       $changed = $this->changed($held, $saved);

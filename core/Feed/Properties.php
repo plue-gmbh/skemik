@@ -17,8 +17,8 @@ use Support\Rendered;
    and nowhere else: the nesting is serialisation knowledge, which is what keeps
    every key of one sortable and filterable at its own address. A key that names
    no property serves every use of its object on the type, an invoice's currency
-   carried by both amounts. `JsonLd` writes a document with it and `Csv` takes
-   its columns from it, so a table's header is the document's shape. Given a
+   carried by both amounts. `JsonLd` writes a document with it, and a table's
+   row is the same values before they nest (`Columns`). Given a
    `Markup`, the values leave rendered: a Markdown field or row key as HTML, a
    long text as paragraphs, a text's inline marks, and a duration in the
    renderer's words, in the one pass that knows each value's kind. */
@@ -70,12 +70,17 @@ final readonly class Properties
     return $properties;
   }
 
-  /** Every name a document of these fields may carry, in the order it carries
-      them, whatever one record holds.
-      @param list<string> $keys @return list<string> */
-  public function names(string $type, array $keys): array
+  /** A table's row: each value as a document's leaves, under its field's key and none nested.
+      @param array<string, mixed> $values by field key
+      @return array<string, mixed> */
+  public function flat(TypeDefinition $type, array $values): array
   {
-    return array_keys($this->of($this->profile->byType($type), array_fill_keys($keys, true)));
+    foreach ($this->markup === null ? [] : $values as $key => $value) {
+      $field = $type->field($key);
+      $values[$key] = $field === null || $field->cardinality->isEdge() ? $value : $this->rendered($field, $value);
+    }
+
+    return $values;
   }
 
   /** A property's name in the words of the profile this was built with, and an

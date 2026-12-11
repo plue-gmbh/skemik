@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace Http;
 
 /* A readonly wrapper around the superglobals. They are read in `index.php` and
-   nowhere else, and the body here, one byte past what the host takes at most;
-   everything below gets this. Only strings survive: a query or a
-   form value sent as an array (`?q[]=`) is dropped here rather than reaching a
-   `(string)` cast that turns it into `Array`, and a query's is named in
-   `$repeated` for the reader to refuse. */
+   nowhere else, and the body here when a route asks for it, so a write refused
+   for want of a key is never read; everything below gets this. Only strings
+   survive: a query or a form value sent as an array (`?q[]=`) is dropped here
+   rather than reaching a `(string)` cast that turns it into `Array`, and a
+   query's is named in `$repeated` for the reader to refuse. */
 final readonly class Request
 {
   /**
@@ -18,6 +18,7 @@ final readonly class Request
    * @param array<string, string> $headers lowercased names
    * @param array<string, string> $cookies
    * @param list<string> $repeated query names sent more than once or as a list
+   * @param ?\Closure(): string $reader the body, one byte past what the host takes at most
    */
   public function __construct(
     public string $method,
@@ -26,11 +27,11 @@ final readonly class Request
     public array $form = [],
     public array $headers = [],
     public array $cookies = [],
-    public string $body = '',
     public bool $https = false,
     public string $client = '',
     public ?Upload $upload = null,
     public array $repeated = [],
+    private ?\Closure $reader = null,
   ) {}
 
   /**
@@ -42,7 +43,6 @@ final readonly class Request
    */
   public static function from(array $server, array $get, array $post, array $cookies, array $files = []): self
   {
-    $body = (string) file_get_contents('php://input', false, null, 0, self::bodyLimit() + 1);
     $headers = self::headers($server);
     /* Cut at the query rather than parsed as a URL, which fails on a segment
        like `events:80` and would read the path as the home screen's. Decoded per
@@ -53,9 +53,10 @@ final readonly class Request
     $https = ($server['HTTPS'] ?? 'off') !== 'off' && ($server['HTTPS'] ?? '') !== '';
 
     return new self(strtoupper((string) ($server['REQUEST_METHOD'] ?? 'GET')), $path,
-      self::strings($get), self::strings($post), $headers, self::strings($cookies), $body, $https,
+      self::strings($get), self::strings($post), $headers, self::strings($cookies), $https,
       self::client((string) ($server['REMOTE_ADDR'] ?? '')), Upload::from($files),
-      self::repeated((string) ($server['QUERY_STRING'] ?? ''), $get));
+      self::repeated((string) ($server['QUERY_STRING'] ?? ''), $get),
+      fn (): string => (string) file_get_contents('php://input', false, null, 0, self::bodyLimit() + 1));
   }
 
   /**
@@ -83,9 +84,10 @@ final readonly class Request
   }
 
   /* The most a body may hold, the host's `post_max_size`: PHP holds a form to it
-     and reads any other body whole, so one byte past it is read, and a body that
-     reaches it, or declares it would, is refused before a route is asked. A file
-     past it never arrives at all, PHP dropping every field beside it too. */
+     and reads any other body whole, so one byte past it is read. A body declaring
+     more is refused before a route is asked, one sent without a length when a
+     route reads it. A file past it never arrives at all, PHP dropping every field
+     beside it too. */
   public static function bodyLimit(): int
   {
     $cap = ini_parse_quantity((string) ini_get('post_max_size'));
@@ -95,7 +97,30 @@ final readonly class Request
 
   public function oversized(): bool
   {
-    return max(strlen($this->body), (int) $this->header('Content-Length')) > self::bodyLimit();
+    return (int) $this->header('Content-Length') > self::bodyLimit();
+  }
+
+  public function body(): string
+  {
+    $body = $this->reader === null ? '' : ($this->reader)();
+    if (strlen($body) > self::bodyLimit()) {
+      throw BodyTooLarge::past(self::bodyLimit());
+    }
+
+    return self::readable($body) ? $body : throw UnreadableText::in('the body');
+  }
+
+  /** The form a `PATCH` carries in its body, which PHP reads into `$_POST` for a `POST` alone. It is asked once
+      its percent-escapes are decoded, as that one is, since `%FF` is plain ASCII on its way in.
+      @psalm-taint-source input a form value is the caller's
+      @return array<string, string> */
+  public function bodyForm(): array
+  {
+    parse_str($this->body(), $parsed);
+    $form = self::strings($parsed);
+
+    return self::readable(implode("\n", [...array_keys($form), ...$form])) ? $form
+      : throw UnreadableText::in('the form');
   }
 
   /* `HEAD` is a `GET` whose body the server drops, so it reads as one. */
@@ -136,29 +161,29 @@ final readonly class Request
   public function without(string ...$names): self
   {
     return new self($this->method, $this->path, array_diff_key($this->query, array_flip($names)),
-      $this->form, $this->headers, $this->cookies, $this->body, $this->https, $this->client, $this->upload,
-      array_values(array_diff($this->repeated, $names)));
+      $this->form, $this->headers, $this->cookies, $this->https, $this->client, $this->upload,
+      array_values(array_diff($this->repeated, $names)), $this->reader);
   }
 
   public function with(string $name, string $value): self
   {
     return new self($this->method, $this->path, [...$this->query, $name => $value], $this->form,
-      $this->headers, $this->cookies, $this->body, $this->https, $this->client, $this->upload, $this->repeated);
+      $this->headers, $this->cookies, $this->https, $this->client, $this->upload, $this->repeated, $this->reader);
   }
 
   /* The part that is not UTF-8 or holds a NUL byte, or null. Past the door text
      that is not UTF-8 fails the save that encodes it and prints as nothing where
-     it is shown, so it is refused here. Only what can be stored or shown is asked:
-     a file's bytes are not text and its name is. A NUL is refused because PHP 8.6
-     throws where a query string or a file's path holds one, and no text needs it. */
+     it is shown, so it is refused here, and the body where it is read. Only what
+     can be stored or shown is asked: a file's bytes are not text and its name is.
+     A NUL is refused because PHP 8.6 throws where a query string or a file's path
+     holds one, and no text needs it. */
   public function unreadable(): ?string
   {
     $parts = ['the address' => [$this->path, ...array_keys($this->query), ...$this->query],
-      'the form' => [...array_keys($this->form), ...$this->form], 'the body' => [$this->body],
+      'the form' => [...array_keys($this->form), ...$this->form],
       'the file name' => [$this->upload->name ?? '']];
     foreach ($parts as $part => $texts) {
-      $text = implode("\n", $texts);
-      if (!mb_check_encoding($text, 'UTF-8') || str_contains($text, "\0")) {
+      if (!self::readable(implode("\n", $texts))) {
         return $part;
       }
     }
@@ -233,5 +258,10 @@ final readonly class Request
   private static function strings(array $values): array
   {
     return array_filter($values, is_string(...));
+  }
+
+  private static function readable(string $text): bool
+  {
+    return mb_check_encoding($text, 'UTF-8') && !str_contains($text, "\0");
   }
 }

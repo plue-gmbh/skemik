@@ -51,7 +51,7 @@ final readonly class FieldEdits
   public function sent(Request $request): array
   {
     try {
-      $sent = $this->json->decode($request->body);
+      $sent = $this->json->decode($request->body());
     } catch (JsonFailed) {
       throw MalformedValue::notA('a JSON object of changed values', 'the body');
     }

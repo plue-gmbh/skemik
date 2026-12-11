@@ -18,6 +18,8 @@ final readonly class VideoSize
   /* The boxes of one type kept on a level, since each is walked on the next: a crafted file names thousands. */
   private const FEW = 8;
   private const LEAD = 262_144;
+  /* The most an MP4 can state: a WebM or an Ogg stating more states nothing, as one lying about a length. */
+  private const WIDEST = 65_535;
   /* A WebM's way to its video track: Segment, Tracks, TrackEntry, Video, and in it PixelWidth and PixelHeight. */
   private const VIDEO = ["\x18\x53\x80\x67", "\x16\x54\xAE\x6B", "\xAE", "\xE0"];
   private const WIDTH = "\xB0";
@@ -38,7 +40,9 @@ final readonly class VideoSize
       default => [0, 0],
     };
 
-    return $width > 0 && $height > 0 ? ['width' => $width, 'height' => $height] : [];
+    $stated = $width > 0 && $height > 0 && max($width, $height) <= self::WIDEST;
+
+    return $stated ? ['width' => $width, 'height' => $height] : [];
   }
 
   /** The first track whose handler is video, since a subtitle track states a size too.

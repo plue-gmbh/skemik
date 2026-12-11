@@ -7,22 +7,28 @@ namespace Feed;
 use Domain\Entity;
 use Storage\Collection;
 
-/* A collection address as a table, a record address as one row, rendered from
-   the JSON-LD document so the gates run once. An edge's cell is its address
-   relative to the file's route, `organizations/acme`: the absolute `@id` costs 78
-   characters a cell its reader would strip, a bare slug is ambiguous, and a name
-   goes stale. Edge qualifiers do not survive the flattening, which is said rather
-   than discovered, and a value object is its values in one cell. A byte order
-   mark, since Excel misreads a table without one, and a text cell starting like a
-   formula takes a leading `'`, since a channel's `=HYPERLINK(…)` would run in the
-   owner's sheet. */
+/* A collection address as a table, a record address as one row, written from the rows `JsonLd` builds
+   its documents of, so the gates run once. The header is `Columns`': the names the address filters by,
+   so the file is the template a spreadsheet is filled in for `Ingest\Table`. An edge's cell is its
+   address relative to the file's route, `organizations/acme`: the absolute `@id` costs 78 characters a
+   cell its reader would strip, a bare slug is ambiguous, and a name goes stale. Edge qualifiers do not
+   survive the flattening, which is said rather than discovered. A list stands in one cell with a comma
+   between its values, as a filter asks for several, and a value holding one in quotes. A byte order mark,
+   since Excel misreads a table without one, and a text cell starting like a formula takes a leading `'`,
+   since a channel's `=HYPERLINK(…)` would run in the owner's sheet. */
 final readonly class Csv
 {
+  public const BYTE_ORDER_MARK = "\u{FEFF}";
+  /* A cell that starts with the mark already takes a second, so reading one off gives the cell back. */
+  public const FORMULA = '/^\'?[=+\-@\t\r]/';
   private const WRAPPERS = ['ListItem', 'Role', 'ProgramMembership'];
-  private const BYTE_ORDER_MARK = "\u{FEFF}";
-  private const FORMULA = '/^[=+\-@\t\r]/';
 
-  public function __construct(private JsonLd $document, private Address $address) {}
+  public function __construct(
+    private JsonLd $document,
+    private Address $address,
+    private PublicFilter $filter,
+    private Columns $columns,
+  ) {}
 
   public function contentType(): string
   {
@@ -31,37 +37,31 @@ final readonly class Csv
 
   public function record(Entity $entity, Collection $collection): string
   {
-    return $this->table($this->document->columns($collection),
-      [$this->document->recordDocument($entity, $collection)]);
+    return $this->table([$entity], $collection);
   }
 
   /** @param list<Entity> $members */
   public function listing(array $members, Collection $collection, int $total, string $address): string
   {
-    $list = $this->document->listDocument($members, $collection, $total, $address);
-    /** @param array<string, mixed> $item */
-    $member = fn (array $item): array => is_array($item['item'] ?? null) ? $item['item'] : [];
-
-    return $this->table($this->document->columns($collection),
-      array_map($member, $list['itemListElement']));
+    return $this->table($members, $collection);
   }
 
-  /** @param list<string> $columns @param list<array<string, mixed>> $documents
+  /** @param list<Entity> $members
       @psalm-taint-escape html sent as `text/csv` with `nosniff`, so no browser reads it as a page
       @psalm-taint-escape has_quotes */
-  private function table(array $columns, array $documents): string
+  private function table(array $members, Collection $collection): string
   {
-    $rows = [$this->row($columns)];
-    foreach ($documents as $document) {
-      assert(array_diff(array_keys($document), $columns, ['@context', '@type']) === [],
-        'a document carries a property its table has no column for');
+    $columns = $this->columns->of($collection->carrying($this->filter->fields($collection)));
+    $lines = [$this->line(array_keys($columns))];
+    foreach ($members as $member) {
+      $row = $this->document->row($member, $collection);
       $cells = fn (string $key): string => $key === '@id'
-        ? $this->address->of((string) ($document[$key] ?? ''))
-        : $this->text($document[$key] ?? null);
-      $rows[] = $this->row(array_map($cells, $columns));
+        ? $this->address->of((string) $row[$key])
+        : $this->text($row[$key] ?? null);
+      $lines[] = $this->line(array_map($cells, array_values($columns)));
     }
 
-    return self::BYTE_ORDER_MARK . implode("\r\n", $rows) . "\r\n";
+    return self::BYTE_ORDER_MARK . implode("\r\n", $lines) . "\r\n";
   }
 
   /* A number is never a formula, however it starts. */
@@ -78,7 +78,7 @@ final readonly class Csv
   {
     if (is_array($value)) {
       return array_is_list($value)
-        ? implode(' ', array_map($this->cell(...), $value))
+        ? $this->line(array_map($this->cell(...), $value), ', ')
         : $this->flat($value);
     }
 
@@ -97,10 +97,6 @@ final readonly class Csv
     if (isset($object['@id'])) {
       return $this->address->of((string) $object['@id']);
     }
-    /* A key holding a class alone tells counters apart in their one column: `ViewAction 200 LikeAction 4`. */
-    if (array_keys($object) === ['@type']) {
-      return (string) $object['@type'];
-    }
     $wrapped = in_array($object['@type'] ?? '', self::WRAPPERS, true);
     unset($object['@type']);
     $values = $wrapped ? array_filter($object, is_array(...)) : $object;
@@ -110,13 +106,14 @@ final readonly class Csv
     return implode(' ', array_filter($cells, fn (string $cell): bool => $cell !== ''));
   }
 
-  /** @param list<string> $cells */
-  private function row(array $cells): string
+  /** The file's row, and a list in one of its cells.
+      @param list<string> $cells */
+  private function line(array $cells, string $between = ','): string
   {
     $quoted = fn (string $cell): string => preg_match('/["\r\n,]/', $cell) === 1
       ? '"' . str_replace('"', '""', $cell) . '"'
       : $cell;
 
-    return implode(',', array_map($quoted, $cells));
+    return implode($between, array_map($quoted, $cells));
   }
 }

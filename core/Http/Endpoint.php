@@ -16,11 +16,14 @@ enum Endpoint
   case LoginAsk;
   case LoginRedeem;
   case Logout;
+  case MailSwitch;
   case Collection;
   case Search;
   case Find;
   case Record;
   case RecordCreate;
+  case RecordsImport;
+  case RecordsTemplate;
   case RecordPatch;
   case RecordDelete;
   case RecordRestore;

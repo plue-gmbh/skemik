@@ -39,6 +39,8 @@ final readonly class Migrator
     $from = $this->number($db);
     $pending = array_filter($this->scripts(), fn (int $number): bool => $number > $from, ARRAY_FILTER_USE_KEY);
     if ($pending !== [] && $copyTo !== null) {
+      /* A copy the host cut off stays behind, and `vacuum into` refuses a file that exists. */
+      is_file($copyTo . '.part') && unlink($copyTo . '.part');
       $db->prepare('vacuum into ?')->execute([$copyTo . '.part']);
       rename($copyTo . '.part', $copyTo) || throw SchemaFailed::uncopied($copyTo);
     }
@@ -84,7 +86,7 @@ final readonly class Migrator
       $db->exec('pragma user_version = ' . $number);
       $db->commit();
     } catch (\Throwable $failure) {
-      $db->rollBack();
+      $db->inTransaction() && $db->rollBack();
       throw $failure;
     }
   }

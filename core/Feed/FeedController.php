@@ -106,15 +106,15 @@ final readonly class FeedController
     $locale = $this->locale($route->parameter('locale'));
     $filter = $this->reading();
     $held = $this->readable($filter, $route->parameter('collection'));
-    /* A collection this caller may read always narrows to something: `readable`
-       has already answered the question `query` would return null for. */
     $read = $held->carrying($filter->fields($held));
     $asked = $this->targets->filtered($this->parameters->query($request, $read, $locale)
       ->through($filter->readings($this->collections->all())), [$locale], $this->reads(...));
-    $query = $filter->query($asked, $held) ?? throw EntityNotFound::withId($held->slug->value);
+    /* `readable` answered whether this caller reads the collection, so null is statuses it reads none of. */
+    $query = $filter->query($asked, $held);
+    $members = $query === null ? [] : $this->entities->list($query);
+    $total = $query === null ? 0 : $this->entities->count($query);
     $format = $this->format($request, $route, $filter, $locale);
-    $body = $format->listing($this->entities->list($query), $held, $this->entities->count($query),
-      $this->address($request, $route));
+    $body = $format->listing($members, $held, $total, $this->address($request, $route));
 
     return $this->answer($request, $body, ['Content-Type' => $format->contentType()]);
   }
@@ -180,7 +180,7 @@ final readonly class FeedController
     $prefix = $request->origin() . '/feed/' . $locale->tag . '/';
     $negotiator = new Negotiator($document,
       new Html($document, Address::linked($prefix, '.html'), $locale, $markup),
-      new Csv($document, Address::inTable($prefix)),
+      new Csv($document, Address::inTable($prefix), $filter, new Columns($this->profile, $this->schema)),
       new Markdown($document, Address::linked($prefix, '.md')));
 
     return $negotiator->choose($route->optional('format'), $request->header('Accept'));

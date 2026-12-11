@@ -40,7 +40,7 @@ final readonly class Html
     $headline = $document['headline'] ?? $document['name'] ?? null;
     $body = ['<h1>' . ($headline instanceof Rendered ? $headline->html : $this->escape($heading)) . '</h1>',
       $lead === null ? '' : $this->object($lead),
-      '<article>' . ($document['text'] ?? '') . '</article>',
+      '<article>' . $this->value($document['text'] ?? null) . '</article>',
       $this->definitions([...$document, 'image' => $images], $this->document->labels($collection))];
 
     return $this->page($heading, $this->head($document), implode("\n", array_filter($body)));

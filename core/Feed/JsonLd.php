@@ -20,7 +20,6 @@ use Profile\Seed\Media;
 use Profile\SchemaOrg;
 use Profile\TypeDefinition;
 use Storage\Collection;
-use Storage\CollectionField;
 use Storage\EntityRepository;
 use Storage\RelationRepository;
 use Support\Json;
@@ -33,15 +32,15 @@ use Support\Rendered;
    carries, so the wire shape never follows the content. Edge depth is 1 and
    there is no `expand` parameter: a nested object is a rendering of a record and
    not the record, so only a document fetched at its own address may be cached
-   under that address. A dump hands it `$built` for a page, whose records it
-   writes in four formats and again as the listing, so each is built once per
-   spelling, the JSON-LD's (`record`) and the flat formats', and the HTML page's
-   again with its texts rendered (`rendering`). */
+   under that address. A record is built as a row, its values under its fields'
+   keys, which a document nests and a table writes as it stands. A dump hands it
+   `$built` for a page, so each row is built once per spelling, the JSON-LD's
+   (`record`) and the flat formats'. */
 final readonly class JsonLd
 {
   public const CONTENT_TYPE = 'application/ld+json; charset=utf-8';
   private const CONTEXT = 'https://schema.org';
-  private const SPINE = ['inLanguage', 'translationOfWork', 'workTranslation'];
+  public const SPINE = ['inLanguage', 'translationOfWork', 'workTranslation'];
 
   private Properties $properties;
   private Spelling $spelling;
@@ -116,6 +115,24 @@ final readonly class JsonLd
   /** @return array<string, mixed> */
   private function document(Entity $entity, Collection $collection, Depth $depth): array
   {
+    $row = $this->held($entity, $collection, $depth);
+
+    return ['@id' => $row['@id'], '@type' => Media::emittedType($entity),
+      ...$this->properties->of($this->profile->byType($entity->type), $row),
+      ...array_intersect_key($row, array_flip(self::SPINE))];
+  }
+
+  /** A table's row: the record's address, its values under their fields' keys and its spine, which a
+      document nests, so the gates run once whichever is written. @return array<string, mixed> */
+  public function row(Entity $entity, Collection $collection): array
+  {
+    return $this->properties->flat($this->profile->byType($entity->type),
+      $this->held($entity, $collection, Depth::Addressed));
+  }
+
+  /** @return array<string, mixed> */
+  private function held(Entity $entity, Collection $collection, Depth $depth): array
+  {
     $key = implode(' ', [$entity->id->value, $entity->version, $collection->slug->value, $depth->name,
       $this->addressed ? 'addressed' : 'token']);
 
@@ -143,8 +160,7 @@ final readonly class JsonLd
       };
     }
 
-    return ['@id' => $this->addresses->in($collection, $entity), '@type' => Media::emittedType($entity),
-      ...$this->properties->of($type, $values), ...$this->spine($entity, $type)];
+    return ['@id' => $this->addresses->in($collection, $entity), ...$values, ...$this->spine($entity, $type)];
   }
 
   /** What each property is called in the content's language, for a page that
@@ -153,17 +169,6 @@ final readonly class JsonLd
   public function labels(Collection $collection): array
   {
     return $this->properties->labels($collection->type);
-  }
-
-  /** Every property a document of this reading may carry, in its order, so a
-      table has the same columns on every page whatever its rows hold.
-      @return list<string> */
-  public function columns(Collection $collection): array
-  {
-    $keys = array_map(fn (CollectionField $held): string => $held->key, $this->filter->fields($collection));
-    $spine = $this->profile->byType($collection->type)->locale->forks() ? self::SPINE : [];
-
-    return ['@id', ...$this->properties->names($collection->type, $keys), ...$spine];
   }
 
   /** A plain value as the document shows it (`Spelling`), a referring key as its

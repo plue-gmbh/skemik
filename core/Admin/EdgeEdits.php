@@ -101,7 +101,7 @@ final readonly class EdgeEdits
     }
     $misfit = $this->targets->misfit($field, $target);
     if ($misfit !== null) {
-      throw MalformedValue::named($misfit, $id);
+      throw MalformedValue::because($misfit->reason, [...$misfit->values, 'address' => $id]);
     }
     $term = $target->typeName() === 'DefinedTerm' ? $target->props->string('term_code') : null;
 

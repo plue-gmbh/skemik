@@ -228,9 +228,14 @@ function mirror(area) {
   const follow = () => { pre.scrollTop = area.scrollTop; };
   area.addEventListener("input", paint);
   area.addEventListener("scroll", follow);
-  /* Sized after the scroll, since a textarea dragged shorter scrolls before the observer sees it. */
-  new ResizeObserver(() => {
-    Object.assign(pre.style, { width: area.clientWidth + "px", height: area.clientHeight + "px" });
+  /* Sized after the scroll, since a textarea dragged shorter scrolls before the observer sees it. The
+     content box keeps its fraction of a pixel, which `clientWidth` rounds off: at some widths that
+     fraction decides whether a word wraps. */
+  new ResizeObserver(([entry]) => {
+    const box = getComputedStyle(area);
+    const width = entry.contentRect.width + parseFloat(box.paddingLeft) + parseFloat(box.paddingRight);
+    const height = entry.contentRect.height + parseFloat(box.paddingTop) + parseFloat(box.paddingBottom);
+    Object.assign(pre.style, { width: width + "px", height: height + "px" });
     follow();
   }).observe(area);
   area.before(pre);

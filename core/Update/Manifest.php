@@ -13,11 +13,11 @@ namespace Update;
    its signature are, on the manifest's own server: the manifest is not signed,
    so one changed on the way names no other server to pull from, and the
    signature is checked only once the bytes lie in `staging/`. Its version is
-   mailed before then, so it is shaped like one or refused, loosely, since a
-   release named past the pattern is refused by every install. */
+   mailed before then, so it is three numbers or refused: no release is named
+   otherwise, and a suffix of letters and dots would read as an address there. */
 final readonly class Manifest
 {
-  private const VERSION = '/^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/D';
+  private const VERSION = '/^\d{1,5}\.\d{1,5}\.\d{1,5}$/D';
 
   public function __construct(
     public string $version,

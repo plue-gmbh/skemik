@@ -181,7 +181,7 @@ final readonly class Common
   public function frame(): Frame
   {
     return new Frame($this->sidebar, $this->probes(), $this->session, $this->rows, $this->collections,
-      $this->settings, $this->csrf, $this->template, $this->words, $this->premises->appName);
+      $this->authorizer, $this->settings, $this->csrf, $this->template, $this->words, $this->premises->appName);
   }
 
   public function sheet(): Sheet

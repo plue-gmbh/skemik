@@ -40,11 +40,11 @@ final readonly class Dispatch
       Endpoint::LoginForm, Endpoint::LoginAsk, Endpoint::LoginRedeem, Endpoint::Logout
         => (new Login($this->common))->answer($route),
       Endpoint::Home, Endpoint::Find, Endpoint::Activity, Endpoint::ActivityRedact, Endpoint::Export,
-        Endpoint::ExportTake, Endpoint::QuestionSave, Endpoint::QuestionRemove
+        Endpoint::ExportTake, Endpoint::QuestionSave, Endpoint::QuestionRemove, Endpoint::MailSwitch
         => (new Home($this->common))->answer($route),
-      Endpoint::Collection, Endpoint::Search, Endpoint::Record, Endpoint::RecordCreate,
-        Endpoint::RecordPatch, Endpoint::RecordTranslation, Endpoint::RecordDuplicate, Endpoint::RecordLink,
-        Endpoint::RecordUnlink => (new Records($this->common))->records($route),
+      Endpoint::Collection, Endpoint::Search, Endpoint::Record, Endpoint::RecordCreate, Endpoint::RecordsImport,
+        Endpoint::RecordsTemplate, Endpoint::RecordPatch, Endpoint::RecordTranslation, Endpoint::RecordDuplicate,
+        Endpoint::RecordLink, Endpoint::RecordUnlink => (new Records($this->common))->records($route),
       Endpoint::Trash, Endpoint::RecordDelete, Endpoint::RecordRestore, Endpoint::RecordPurge,
         Endpoint::RecordsDelete, Endpoint::RecordsRestore, Endpoint::RecordsPurge
         => (new Records($this->common))->trash($route),

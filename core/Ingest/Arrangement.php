@@ -50,11 +50,11 @@ final readonly class Arrangement
       @return list<CollectionField|Violation> */
   private function entry(TypeDefinition $type, mixed $variable): array
   {
-    $name = is_array($variable) && is_string($variable['propertyID'] ?? null) ? $variable['propertyID'] : null;
+    $name = $this->named($variable);
     if ($name === null) {
       return [Violation::stated('variableMeasured', 'names each field by its propertyID')];
     }
-    $keyed = array_diff(array_keys($this->named($variable['valueReference'] ?? null)), ['']) !== [];
+    $keyed = array_any($this->keys($variable), fn (mixed $key): bool => $this->named($key) !== null);
     $own = $keyed ? null : $this->own($type, $name);
 
     return $own === null ? $this->object($type, $name, $variable)
@@ -95,30 +95,43 @@ final readonly class Arrangement
     if ($keys === []) {
       return [Violation::stated($name, 'is no field of ' . $type->name)];
     }
-    $named = isset($variable['valueReference']) ? $this->named($variable['valueReference']) : [];
-    if (isset($variable['isAccessibleForFree']) || $named === []) {
+    $sent = $this->keys($variable);
+    if (isset($variable['isAccessibleForFree']) || $sent === []) {
       return [Violation::stated($name, 'lets its keys out one by one, each named under valueReference')];
     }
     $entry = [];
-    foreach ($named as $spelt => $sent) {
-      $key = array_find($keys, fn (FieldDefinition $field): bool
-        => $this->schema->keyName($field->key) === (string) $spelt);
-      $entry = [...$entry, ...($key === null ? [Violation::stated($name . '.' . $spelt, 'is no key of ' . $name)]
-        : $this->field($type, $key, (array) $sent, $name . '.' . $spelt))];
+    foreach ($sent as $each) {
+      $spelt = $this->named($each);
+      $key = array_find($keys, fn (FieldDefinition $field): bool => $this->schema->keyName($field->key) === $spelt);
+      $entry = [...$entry, ...match (true) {
+        $spelt === null => [Violation::stated($name, 'names each key by its propertyID')],
+        $key === null => [Violation::stated($name . '.' . $spelt, 'is no key of ' . $name)],
+        default => $this->field($type, $key, (array) $each, $name . '.' . $spelt),
+      }];
     }
 
     return $entry;
   }
 
-  /** @return array<string, mixed> the keys sent under a value object's entry, by name */
-  private function named(mixed $sent): array
+  /* The name an entry or a key states, none where it states none. */
+  private function named(mixed $sent): ?string
   {
-    $named = [];
-    foreach (is_array($sent) && array_is_list($sent) ? $sent : [$sent] as $each) {
-      $named[is_array($each) && is_string($each['propertyID'] ?? null) ? $each['propertyID'] : ''] = $each;
-    }
+    return is_array($sent) && is_string($sent['propertyID'] ?? null) ? $sent['propertyID'] : null;
+  }
 
-    return $named;
+  /** The keys sent under a value object's entry, one sent bare read as a list of one, and each kept, so a key
+      named twice reaches `once` as two fields.
+      @param array<array-key, mixed> $variable
+      @return list<mixed> */
+  private function keys(array $variable): array
+  {
+    $sent = $variable['valueReference'] ?? null;
+
+    return match (true) {
+      $sent === null => [],
+      is_array($sent) && array_is_list($sent) => $sent,
+      default => [$sent],
+    };
   }
 
   /**

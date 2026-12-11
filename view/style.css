@@ -663,7 +663,7 @@ button:disabled {
 
 .account-menu {
   position: absolute;
-  top: calc(100% + 6px);
+  top: calc(100% + 9px);
   right: 0;
   z-index: 60;
   display: flex;
@@ -674,6 +674,11 @@ button:disabled {
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-extra-large);
   background: var(--surface);
+}
+
+.account-menu > .popover-arrow {
+  top: 0;
+  right: 15px;
 }
 
 .account-label {
@@ -721,8 +726,30 @@ a.account-who {
 .account-menu form {
   display: flex;
   flex-direction: column;
+}
+
+.account-menu > form,
+.account-mails {
   padding-top: 6px;
   border-top: 1px solid var(--border);
+}
+
+.account-mails {
+  padding-bottom: 6px;
+}
+
+.account-mails summary {
+  padding: 7px 12px;
+  border-radius: var(--radius-medium);
+  color: var(--text-secondary);
+}
+
+.account-mails[open] summary {
+  color: inherit;
+}
+
+.account-mails[open] form {
+  animation: drop-in var(--transition-fast);
 }
 
 .account-menu button {
@@ -736,6 +763,12 @@ a.account-who {
   .account-menu button:hover:not(:disabled) {
     background: var(--surface-sunken);
   }
+}
+
+.account-mail {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .account-others {
@@ -5296,6 +5329,47 @@ a.spine-mono {
   outline-offset: 2px;
 }
 
+.file-choice {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+  padding: 12px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-large);
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+.file-choice.is-chosen {
+  background: var(--surface-sunken);
+  color: var(--text);
+}
+
+@media (hover: hover) {
+  .file-choice:hover {
+    border-color: var(--border-field);
+    color: var(--text);
+  }
+}
+
+.file-choice.is-refused {
+  border-color: var(--status-error);
+  color: var(--text);
+}
+
+.file-choice-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.file-choice.is-refused > .file-choice-name {
+  white-space: normal;
+}
+
 .paper.is-dropping {
   outline: 2px dashed var(--accent);
   outline-offset: -8px;
@@ -5322,6 +5396,13 @@ a.spine-mono {
 .page-note.is-refused {
   border-color: color-mix(in srgb, var(--status-error) 45%, var(--surface));
   background: color-mix(in srgb, var(--status-error) 10%, var(--surface));
+}
+
+.misfits {
+  max-height: 40vh;
+  margin: 6px 0 0;
+  padding-left: 20px;
+  overflow-y: auto;
 }
 
 .notice,

@@ -7,8 +7,8 @@ namespace Admin;
 use Auth\Account;
 use Auth\AccountRepository;
 use Auth\Authorizer;
-use Auth\Capability;
 use Auth\Mail;
+use Auth\MailKind;
 use Auth\Mailer;
 use Auth\MailRefused;
 use Auth\RelayFailed;
@@ -26,14 +26,14 @@ use Support\Words;
 
 /* The mails that tell of what would otherwise wait for somebody to open the home
    screen, there being no daemon. A line of Needs a look that a key's write came
-   to stand on goes to every colleague who reads its type as staff, the card's
-   own scope, as the line counts there and once an hour (`Arrivals`); a failure
-   logged while answering and an update installed or refused go to whoever reads
-   those screens. A mail holds a count or a version and links a screen, never a
-   record's value or its address, whose slug is cut from its name, so what a
-   message says stays in the install. It speaks the install's language, since no
-   browser asked, and leaves after an answer. One that fails is thrown, so it is
-   a line of the log and never a mail about it. */
+   to stand on is mailed as the line counts there and once an hour (`Arrivals`),
+   as are a failure logged while answering and an update installed or refused,
+   each to whom `Authorizer::mailed` names, but for who switched the kind off. A
+   mail holds a count or a version and links a screen, never a record's value or
+   its address, whose slug is cut from its name, so what a message says stays in
+   the install. It speaks the install's language, since no browser asked, and
+   leaves after an answer. One that fails is thrown, so it is a line of the log
+   and never a mail about it. */
 final readonly class Notices
 {
   private const ARRIVING = ['Message' => Overlooked::Unread, 'Order' => Overlooked::Orders,
@@ -85,14 +85,14 @@ final readonly class Notices
   {
     $name = (string) array_search($line, self::ARRIVING, true);
     $holder = array_find($this->collections->all(), fn (Collection $held): bool => basename($held->type) === $name);
+    $kind = array_find(MailKind::cases(), fn (MailKind $each): bool => $each->type() === $name);
     $count = $holder === null ? 0 : $this->standing($name, $holder->type);
-    if ($holder === null || $count === 0) {
+    if ($holder === null || $kind === null || $count === 0) {
       return;
     }
     $filter = isset(self::FILTER[$name]) ? '?' . self::FILTER[$name] . '=' . implode(',', NeedsLook::OPEN[$name]) : '';
-    $this->prepared(fn (Account $account): bool => $account->disabledAt === null
-      && !$this->authorizer->readsAsPublic($account, $holder->type), 'notice.arrived',
-      ['line' => $this->words()->count('look', $line->value, $count)], '/c/' . $holder->slug->value . $filter)();
+    $this->prepared($kind, 'notice.arrived', ['line' => $this->words()->count('look', $line->value, $count)],
+      '/c/' . $holder->slug->value . $filter)();
   }
 
   private function standing(string $name, string $type): int
@@ -106,8 +106,7 @@ final readonly class Notices
   public function failed(): void
   {
     if ($this->errors->mailing()) {
-      $this->prepared(fn (Account $account): bool => $account->can(Capability::ReadLog), 'notice.failed', [],
-        '/settings/errors')();
+      $this->prepared(MailKind::Failures, 'notice.failed', [], '/settings/errors')();
     }
   }
 
@@ -119,17 +118,12 @@ final readonly class Notices
   {
     array_map(class_exists(...), [RelayFailed::class, RelayFault::class, MailRefused::class]);
 
-    return $this->prepared($this->updating(...), 'notice.installed', ['version' => $version], '/settings/update');
+    return $this->prepared(MailKind::Updates, 'notice.installed', ['version' => $version], '/settings/update');
   }
 
   public function refused(string $version): void
   {
-    $this->prepared($this->updating(...), 'notice.refused', ['version' => $version], '/settings/update')();
-  }
-
-  private function updating(Account $account): bool
-  {
-    return $account->can(Capability::RunUpdate);
+    $this->prepared(MailKind::Updates, 'notice.refused', ['version' => $version], '/settings/update')();
   }
 
   /* What a till writes delivered or a contact form writes read never waits. */
@@ -146,18 +140,19 @@ final readonly class Notices
     return $open ? $line : null;
   }
 
-  /** One mail for each account the test admits, written now and sent when the closure is called.
-      @param \Closure(Account): bool $to
+  /** One mail for each account the kind is for and that left it on, written now and sent when the closure is
+      called, under the words of `$notice`.
       @param array<string, string> $values
       @return \Closure(): void */
-  private function prepared(\Closure $to, string $kind, array $values, string $path): \Closure
+  private function prepared(MailKind $kind, string $notice, array $values, string $path): \Closure
   {
     $words = $this->words();
     $values = [...$values, 'host' => (string) preg_replace('#^https?://#', '', $this->origin)];
+    $to = fn (Account $account): bool => $this->authorizer->mailed($account, $kind) && !$account->switchedOff($kind);
     $mails = [];
     foreach (array_filter($this->accounts->all(), $to) as $account) {
       $name = (string) $this->entities->find($account->person)->props->string('name');
-      $mails[$account->email] = $this->written($words, $name, $kind, $values, $this->origin . $path);
+      $mails[$account->email] = $this->written($words, $name, $notice, $values, $this->origin . $path);
     }
 
     return fn () => $this->sent($mails);

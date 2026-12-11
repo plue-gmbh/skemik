@@ -19,6 +19,7 @@ use Ingest\Filed;
 use Ingest\IngestController;
 use Ingest\ObjectRows;
 use Ingest\PayloadMapper;
+use Ingest\Values;
 use Storage\Modified;
 use Update\Move;
 use Update\Version;
@@ -81,8 +82,9 @@ final readonly class Address
     return new IngestController($common->authorizer, $this->feed(), $common->collections, $common->settings,
       $common->entities, $common->relations, $common->collisions,
       new PayloadMapper($common->profile, $common->schema, $targets, $common->collections,
-        new ObjectRows($common->profile, $common->schema, $targets, $reads, $origin),
-        new Edges($common->schema, $common->predicates, $targets, $reads), $origin, $reads),
+        new Values($common->profile, $common->schema, $targets,
+          new ObjectRows($common->profile, $common->schema, $targets, $reads, $origin),
+          new Edges($common->schema, $common->predicates, $targets, $reads), $origin, $reads), $reads),
       $common->validator, $common->showing(), $common->profile, $common->schema, $common->limit(600, 60),
       $common->limit(600, 60),
       $common->uuid, $common->clock, $common->entitiesFor(...),

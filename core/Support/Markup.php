@@ -18,7 +18,8 @@ final readonly class Markup
 {
   public const RECORD = 'skemik:';
   private const LINK = '/(?<!!)\[([^\]]+)\]\(([^)\s]+)\)/';
-  private const FENCE = '/^```([^`\n]*)$\n((?:.*?\n)?)```[ \t]*$/ms';
+  /* Each line of code is taken once and kept: given back a line at a time, 24 000 lines met the limit of PCRE's JIT. */
+  private const FENCE = '/^```([^`\n]*)$\n((?:(?!```[ \t]*$)[^\n]*\n)*+)```[ \t]*$/m';
   private const DURATION = '/^P(?:(\d+)Y)?(?:(\d+)M)?(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/';
   private const DURATION_UNITS = ['years', 'months', 'weeks', 'days', 'hours', 'minutes', 'seconds'];
 

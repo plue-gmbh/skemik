@@ -9,6 +9,7 @@ use Domain\EntityId;
 use Domain\Locale;
 use Domain\LocalisedText;
 use Domain\Props;
+use Domain\Reason;
 use Domain\Relation;
 use Domain\Violation;
 use Profile\Qualifier;
@@ -48,7 +49,7 @@ final readonly class Payload
   public function refusedOn(Entity $record): array
   {
     $stated = $this->language === null || $this->language === $record->locale->tag ? []
-      : [Violation::stated('inLanguage', 'not the language of this record: ' . $this->language)];
+      : [new Violation('inLanguage', Reason::NotItsLanguage, ['language' => $this->language])];
 
     return [...$this->refused, ...$stated];
   }

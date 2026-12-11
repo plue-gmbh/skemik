@@ -76,7 +76,8 @@ final readonly class AccountRepository
     return $account;
   }
 
-  /* Everything but the person, which an account never moves to, and the stamps. */
+  /* Everything but the person, which an account never moves to, the stamps, and
+     the mails switched off, which are the account's own to switch (`switchMail`). */
   public function save(Account $account): void
   {
     $this->transaction->run($this->db, function () use ($account): void {
@@ -98,6 +99,16 @@ final readonly class AccountRepository
       $this->db->prepare('delete from account where id = :id')
         ->execute(['id' => $account->id]);
     });
+  }
+
+  /* The one column an account writes about itself, apart from `save`, so an
+     owner editing a colleague never switches a mail for them. */
+  public function switchMail(Account $account, MailKind $kind, bool $on): void
+  {
+    $others = array_filter($account->mailsOff, fn (MailKind $held): bool => $held !== $kind);
+    $off = array_map(fn (MailKind $held): string => $held->value, $on ? $others : [...$others, $kind]);
+    $this->db->prepare('update account set mails_off = :off where id = :id')
+      ->execute(['off' => $off === [] ? null : implode(' ', $off), 'id' => $account->id]);
   }
 
   public function recordLogin(Account $account): void
@@ -158,6 +169,7 @@ final readonly class AccountRepository
       (string) $row['created_at'],
       $row['last_login_at'],
       $row['disabled_at'],
+      array_values(array_filter(array_map(MailKind::tryFrom(...), explode(' ', (string) $row['mails_off'])))),
     );
   }
 

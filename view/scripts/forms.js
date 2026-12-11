@@ -62,3 +62,25 @@ document.querySelectorAll("[data-save-bar]").forEach((bar) => {
     if (count() > 0 || (kept && !done)) form.requestSubmit(form.querySelector("button[type=submit]"));
   });
 });
+
+/* A form's file button (`view/partials/import-dialog.php`) names the file chosen in place of its own
+   word, and the form's submit opens once there is one. Asked on load too, since Back shows the page
+   with the file still chosen. A file past what the host takes is refused here, in the button's own
+   words and aloud, and the submit stays shut. */
+document.querySelectorAll("[data-file-choice]").forEach((input) => {
+  const button = input.closest("label");
+  const name = button.querySelector("[data-file-name]");
+  const word = name.textContent;
+  const show = () => {
+    const file = input.files[0];
+    const fits = !file || file.size <= Number(input.dataset.most);
+    const refusal = fits ? "" : fill(input.dataset.tooLarge, { name: file.name });
+    name.textContent = refusal || file?.name || word;
+    button.classList.toggle("is-chosen", Boolean(file) && fits);
+    button.classList.toggle("is-refused", !fits);
+    input.form.querySelector("button[type=submit]").disabled = !file || !fits;
+    if (refusal) announce(refusal);
+  };
+  input.addEventListener("change", show);
+  show();
+});

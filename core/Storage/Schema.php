@@ -106,7 +106,8 @@ final readonly class Schema
       read_scope    text check (read_scope <> ''),
       created_at    text not null,
       last_login_at text,
-      disabled_at   text
+      disabled_at   text,
+      mails_off     text check (mails_off <> '')
     ) strict
     SQL,
     <<<'SQL'

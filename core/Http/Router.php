@@ -23,6 +23,7 @@ final readonly class Router
     'POST /login' => Endpoint::LoginAsk,
     'POST /login/code' => Endpoint::LoginRedeem,
     'POST /logout' => Endpoint::Logout,
+    'POST /mails' => Endpoint::MailSwitch,
     'GET /c/{collection}' => Endpoint::Collection,
     'GET /search' => Endpoint::Search,
     'GET /find' => Endpoint::Find,
@@ -30,6 +31,8 @@ final readonly class Router
     'POST /changes/{id}/redact' => Endpoint::ActivityRedact,
     'GET /trash/{collection}' => Endpoint::Trash,
     'POST /c/{collection}' => Endpoint::RecordCreate,
+    'POST /c/{collection}/import' => Endpoint::RecordsImport,
+    'GET /c/{collection}/import/template' => Endpoint::RecordsTemplate,
     'GET /c/{collection}/{slug}' => Endpoint::Record,
     'PATCH /c/{collection}/{id}' => Endpoint::RecordPatch,
     'POST /c/{collection}/trash' => Endpoint::RecordsDelete,
@@ -102,7 +105,7 @@ final readonly class Router
   public function match(Request $request): Route
   {
     if ($request->oversized()) {
-      throw new BodyTooLarge(sprintf('the body is past the %d bytes this host takes', Request::bodyLimit()));
+      throw BodyTooLarge::past(Request::bodyLimit());
     }
     $unreadable = $request->unreadable();
     if ($unreadable !== null) {

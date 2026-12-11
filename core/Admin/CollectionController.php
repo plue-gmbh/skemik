@@ -18,6 +18,7 @@ use Feed\PublicFilter;
 use Http\Csrf;
 use Http\Request;
 use Http\Response;
+use Http\Upload;
 use Profile\FieldDefinition;
 use Profile\LocaleMode;
 use Profile\Profile;
@@ -89,7 +90,9 @@ final readonly class CollectionController
       'firstLocale' => $this->settings->locales()[0]->tag,
       'question' => array_find($this->settings->questions(), fn (Question $each): bool
         => $each->asks($collection->slug->value, $request->query)),
-      ...$this->fields->screen($account, $collection),
+      ...$this->fields->screen($account, $collection), 'imported' => (string) $this->session->take('imported'),
+      'misfits' => array_filter(explode("\n", (string) $this->session->take('misfits'))),
+      'limit' => Intake::size(Upload::limit()), 'bytes' => Upload::limit(),
       'csrf' => $this->csrf->token()]);
 
     return $this->frame->around($account, $person, new Screen($collection->name, $main,

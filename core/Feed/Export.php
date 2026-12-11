@@ -238,7 +238,7 @@ final readonly class Export
       Address::inDump($this->prefix($locale), '.' . $format, $this->origin . '/media/');
 
     $formats = ['jsonld' => $document, 'html' => new Html($document, $address('html'), $locale),
-      'csv' => new Csv($document, $address('csv')),
+      'csv' => new Csv($document, $address('csv'), $this->filter, new Columns($this->profile, $this->schema)),
       'md' => new Markdown($document, $address('md'))];
     /* The page's claim is the box holding all four: a format dropped here is a
        promise broken in a folder nobody re-reads. */

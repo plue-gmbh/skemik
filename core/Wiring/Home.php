@@ -11,6 +11,7 @@ use Admin\ExportController;
 use Admin\FindController;
 use Admin\HomeController;
 use Admin\InstallChanges;
+use Admin\MailController;
 use Admin\NeedsLook;
 use Admin\QuestionController;
 use Admin\Register;
@@ -28,8 +29,8 @@ use Support\Zip;
 
 /* The home screen, whose cards show the accounts, keys and languages `Settings`
    writes, the saved questions a query bar writes, the whole log its Last changed
-   opens, the search the header opens and the export the sidebar's foot opens on
-   every screen. */
+   opens, and what every screen's chrome opens: the header's search, the account
+   menu's mail switches and the export at the sidebar's foot. */
 final readonly class Home
 {
   public function __construct(private Common $common) {}
@@ -47,6 +48,8 @@ final readonly class Home
       Endpoint::ExportTake => $this->export($account())->take($common->requirePerson(), $common->request),
       Endpoint::QuestionSave => $this->questions()->save($common->request),
       Endpoint::QuestionRemove => $this->questions()->remove($common->request, $route->parameter('id')),
+      Endpoint::MailSwitch => (new MailController($common->authorizer, $common->accounts, $common->csrf))
+        ->set($common->request),
     };
   }
 

@@ -42,6 +42,9 @@ final readonly class Restore
     if (!is_file($holdings . '/data.sqlite') || !is_dir($holdings . '/media')) {
       throw SnapshotFailed::incomplete($snapshot->name);
     }
+    /* Lifted as for a move: a limit met mid-restore skips the `finally` and leaves the marker for its hour. */
+    function_exists('ignore_user_abort') && ignore_user_abort(true);
+    function_exists('set_time_limit') && set_time_limit(0);
     file_put_contents($this->data . '/' . self::MARKER, $this->clock->now()->format(Clock::STORED) . "\n");
     try {
       $this->stage($holdings);

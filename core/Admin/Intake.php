@@ -82,10 +82,14 @@ final readonly class Intake
       throw new \LogicException('an upload the profile refuses: ' . $upload?->name);
     }
     $now = $this->clock->now()->format(Clock::STORED);
-
-    return $this->entities->save(new Entity(new EntityId($this->uuid->generate()),
-      $library->type, $this->settings->locales()[0], Slug::from((string) $upload?->name, 'file'), $file, $now,
-      $now), []);
+    try {
+      return $this->entities->save(new Entity(new EntityId($this->uuid->generate()),
+        $library->type, $this->settings->locales()[0], Slug::from((string) $upload?->name, 'file'), $file, $now,
+        $now), []);
+    } catch (\Throwable $failed) {
+      $this->drop($file);
+      throw $failed;
+    }
   }
 
   /** The record's file exchanged for this one, taken by `file`, its other fields and its edges kept,
