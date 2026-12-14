@@ -35,17 +35,24 @@ final readonly class Manifest
         throw UpdateRefused::manifest('names no ' . $key);
       }
     }
-    if (preg_match(self::VERSION, (string) $decoded['version']) !== 1) {
-      throw UpdateRefused::manifest('names no version');
-    }
     $notBefore = $decoded['not_before'] ?? null;
     if ($notBefore !== null && (!is_string($notBefore) || preg_match('/^\d{4}-\d{2}-\d{2}$/', $notBefore) !== 1)) {
       throw UpdateRefused::manifest('names no day under not_before');
     }
 
-    return new self((string) $decoded['version'], (bool) ($decoded['security'] ?? false), $notBefore,
+    return new self(self::numbered((string) $decoded['version']), (bool) ($decoded['security'] ?? false), $notBefore,
       self::onServer((string) $decoded['archive'], 'archive', $address),
       self::onServer((string) $decoded['signature'], 'signature', $address));
+  }
+
+  /** @psalm-taint-escape input three numbers by the pattern, or refused: no line break, markup or address */
+  private static function numbered(string $version): string
+  {
+    if (preg_match(self::VERSION, $version) !== 1) {
+      throw UpdateRefused::manifest('names no version');
+    }
+
+    return $version;
   }
 
   /** @psalm-taint-escape ssrf an address on the manifest's own server, so a manifest changed on the way names

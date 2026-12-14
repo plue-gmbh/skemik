@@ -1,6 +1,6 @@
 # Skemik
 
-![Version 1.2.0](https://img.shields.io/badge/version-1.2.0-1f6feb)
+![Version 1.2.1](https://img.shields.io/badge/version-1.2.1-1f6feb)
 ![Licence BUSL-1.1](https://img.shields.io/badge/licence-BUSL--1.1-6e7781)
 ![PHP 8.5 or newer](https://img.shields.io/badge/PHP-8.5%2B-777bb4)
 
@@ -21,7 +21,7 @@ curl https://demo.skemik.org/feed/en-GB/events
 Get the [newest release](https://github.com/plue-gmbh/skemik/releases):
 
 ```sh
-wget https://releases.skemik.org/skemik-1.2.0.zip
+wget https://releases.skemik.org/skemik-1.2.1.zip
 ```
 
 Copy its folder's contents into your domain root and open `/install`.

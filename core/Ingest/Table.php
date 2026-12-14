@@ -97,9 +97,11 @@ final readonly class Table
         && $type->field(explode('.', (string) $cell[0])[0])?->kind === FieldKind::Objects);
   }
 
-  /* The header alone, of the columns a line may fill: no address, nothing computed, and a field of rows by
-     its keys' columns. Of a reference's words it lists a membership's own, which a club's sheet holds, and
-     leaves the rest to a header that names them, or every reference would bring five columns. */
+  /** The header alone, of the columns a line may fill: no address, nothing computed, and a field of rows by
+      its keys' columns. Of a reference's words it lists a membership's own, which a club's sheet holds, and
+      leaves the rest to a header that names them, or every reference would bring five columns.
+      @psalm-taint-escape html sent as `text/csv` with `nosniff`, so no browser reads it as a page
+      @psalm-taint-escape has_quotes */
   public function template(Collection $collection, Locale $language): string
   {
     /* A spreadsheet program parts a file's cells by its region's list separator, a comma where English

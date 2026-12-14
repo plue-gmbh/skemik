@@ -120,21 +120,22 @@ final readonly class Counts
     return array_filter($tokens);
   }
 
-  /** A key with a column (`Columns`) read down its index one value at a time, each the least above the last:
-      SQLite takes no index on a virtual column as covering, so a `distinct` read every row of the type, some
-      200 ms of 90 000. Outside the scope the public gate reads rows until one of a value passes.
+  /** A key with a column (`Columns`) read down its index one value at a time, each the least above the last,
+      where a `distinct` read every row of the type, some 200 ms of 90 000. Outside the scope the public gate
+      reads rows until one of a value passes. Inside it the gate stays in the query, lifted by `:outside`:
+      it reads `status`, which the index lacks, and SQLite 3.55.0 fails to prepare a query its partial index
+      covers.
       @param array<string, ?string> $bindings
       @return list<string> */
   private function column(string $key, array $bindings): array
   {
     $column = 'e.' . Columns::of($key);
-    $inside = $bindings['outside'] === null;
-    $of = $inside ? 'e.type = :type and e.deleted_at is null' : self::OF_TYPE;
+    $of = self::OF_TYPE;
     $statement = $this->db->prepare("with recursive held(value) as (select min($column) from entity e where $of"
       . " and $column is not null union all select (select min($column) from entity e where $of"
       . " and $column > held.value) from held where held.value is not null)"
       . ' select value from held where value is not null');
-    $statement->execute($inside ? ['type' => $bindings['type']] : $bindings);
+    $statement->execute($bindings);
 
     return array_map(strval(...), $statement->fetchAll(\PDO::FETCH_COLUMN));
   }
