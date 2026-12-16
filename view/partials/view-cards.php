@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /* The cards view, its cards standing free on the page as the grid's tiles do: a
-   card per record (`partials/card`), wider than a tile for the words it reads,
+   card per record (`partials/card`), wider than a tile since it holds every field,
    and the table's rows laid out otherwise — the same cells, the same save bar
    and the same ticks with their bar, the one for the page above the cards. No
    column to click, so the query bar's select orders it. Its last card is + New

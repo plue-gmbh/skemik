@@ -1,6 +1,6 @@
 # Skemik
 
-![Version 1.2.1](https://img.shields.io/badge/version-1.2.1-1f6feb)
+![Version 1.2.2](https://img.shields.io/badge/version-1.2.2-1f6feb)
 ![Licence BUSL-1.1](https://img.shields.io/badge/licence-BUSL--1.1-6e7781)
 ![PHP 8.5 or newer](https://img.shields.io/badge/PHP-8.5%2B-777bb4)
 
@@ -21,7 +21,7 @@ curl https://demo.skemik.org/feed/en-GB/events
 Get the [newest release](https://github.com/plue-gmbh/skemik/releases):
 
 ```sh
-wget https://releases.skemik.org/skemik-1.2.1.zip
+wget https://releases.skemik.org/skemik-1.2.2.zip
 ```
 
 Copy its folder's contents into your domain root and open `/install`.
@@ -138,8 +138,10 @@ own, built on the address.
 
 It is for any organisation whose website or shop would otherwise run on
 WordPress, with its members, courses, orders or bookings in spreadsheets beside
-it. That is a company, a shop, a club or a school, and the agency that builds
-their sites.
+it: a company, a shop, a club or a school. It is as much for the developer who
+builds their sites, the organisation's own or an agency's. The model is the
+same in every install, so what a developer learns for one organisation holds
+for the next.
 
 - **The model.** Thirty-one schema.org types. Each is a collection with its
   own address, statuses from draft to archived and its own permissions, and its
@@ -185,7 +187,7 @@ their sites.
   install, before every release.
 
 **No frontend and no plugins, by intent.** Websites, shops and apps are built
-by somebody against the address and run somewhere else. A theme or a starter
+by a developer against the address and run somewhere else. A theme or a starter
 may come as a product of its own, talking to Skemik over HTTP and never running
 inside it.
 
@@ -785,7 +787,7 @@ thirty-one types' fields are called. The admin shows them in the editor's
 language, and the feed's catalogue in the language of the content. An
 organisation cannot rename one. A renamed field would say *Monthly fee* on the
 screen and `price` at the address, one word for every content language, and the
-next agency would read two vocabularies. The word a page shows is the page's
+next developer would read two vocabularies. The word a page shows is the page's
 own.
 
 ## Reading the feed
@@ -1372,8 +1374,8 @@ way, from its `orderNumber`, `identifier` and `reservationId`.
   and keep the street internal. A required field left out, a name the type
   does not have, a field published on a type that is never public, or a value
   object flagged whole or sent without its keys, is refused with `422` naming
-  it. A key not allowed to *configure* there is refused with `403`. So an
-  agency's script configures a fresh install in minutes, and what one
+  it. A key not allowed to *configure* there is refused with `403`. So a
+  developer's script configures a fresh install in minutes, and what one
   install's entry shows is written to the next.
 
 - **The set-up key is issued on the home screen's Grants card**, with a rule

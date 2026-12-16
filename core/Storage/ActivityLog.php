@@ -168,17 +168,6 @@ final readonly class ActivityLog
       : new InstallObject(InstallItem::from((string) $result?->string('about')), (string) $row['object_id']);
   }
 
-  /* How many writes an actor made since an instant: a grant's review says whether
-     its token is still in use. */
-  public function writesBy(string $actorId, string $since): int
-  {
-    $statement = $this->db->prepare('select count(*) from activity'
-      . ' where actor_id = :actor and start_time >= :since');
-    $statement->execute(['actor' => $actorId, 'since' => $since]);
-
-    return (int) $statement->fetchColumn();
-  }
-
   /* An actor's newest write, null where there is none: a key's last use, nearer than its hourly stamp. */
   public function lastWriteBy(string $actorId): ?string
   {

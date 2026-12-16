@@ -32,8 +32,8 @@ final readonly class SheetData
 {
   private const ISLAND_WORDS = ['sheet.pending', 'sheet.discard', 'sheet.save', 'sheet.save_short', 'sheet.saved',
     'sheet.discarded', 'sheet.search_held', 'sheet.conflict', 'sheet.reload', 'sheet.overwrite', 'sheet.refused',
-    'sheet.failed', 'sheet.saving', 'sheet.empty_option', 'sheet.term_hint', 'sheet.date_shape', 'sheet.unit',
-    'sheet.amount', 'sheet.now', 'sheet.date_or_time_shape',
+    'sheet.failed', 'sheet.saving', 'sheet.empty_option', 'sheet.date_shape', 'sheet.unit',
+    'sheet.amount', 'sheet.now', 'sheet.date_or_time_shape', 'cell.from', 'cell.until', 'cell.closed',
     'cell.yes', 'cell.no', 'duration.unit.Y', 'duration.unit.M', 'duration.unit.W', 'duration.unit.D',
     'duration.unit.H', 'duration.unit.m', 'duration.unit.S', 'duration.years', 'duration.months', 'duration.weeks',
     'duration.days', 'duration.hours', 'duration.minutes', 'duration.seconds', 'record.link_insert',
@@ -227,6 +227,6 @@ final readonly class SheetData
   {
     return $this->words->get($key, ['n' => '{n}', 'label' => '{label}', 'name' => '{name}',
       'field' => '{field}', 'reason' => '{reason}', 'term' => '{term}', 'value' => '{value}', 'tag' => '{tag}',
-      'limit' => '{limit}', 'upload' => '{upload}']);
+      'limit' => '{limit}', 'upload' => '{upload}', 'date' => '{date}']);
   }
 }

@@ -1,10 +1,15 @@
 /* The grant popover (`partials/grant-panel` holds its contract), on the shared
    popover of `view/scripts/app.js`: opened from a collection's badge (`partials/grant-badge`),
    and carried by a column's field popover, which wires it here too (`view/scripts/fields.js`),
-   and the home screen's re-issue of a whole key, which shows its secret the same way. */
+   and the home screen's re-issue of a whole key, which shows its secret the same way. The
+   badge that opened it closes it again. */
+let grantOpened = null;
+
 function openGrant(badge) {
-  const { element } = popover(badge, [...document.getElementById(badge.dataset.grant).content.cloneNode(true)
+  if (grantOpened?.element.isConnected) return grantOpened.close();
+  grantOpened = popover(badge, [...document.getElementById(badge.dataset.grant).content.cloneNode(true)
     .childNodes], true);
+  const { element } = grantOpened;
   focusField(mountGrant(element) ?? element.querySelector("button, a"), element);
 }
 
@@ -145,10 +150,10 @@ async function reissueKey(form, dialog, submit) {
 }
 
 /* Taking a key back asks once more, beside when the key was last used: once on
-   the Grants card's dialog, once per key the badge's popover reviews. */
+   the Grants card's dialog, once per rule the badge's popover reviews. */
 function mountRevoke(scope) {
   scope.querySelectorAll("[data-grant-revoke-ask]").forEach((ask) => {
-    const revoking = ask.closest(".grant, .grant-dialog").querySelector("[data-grant-revoking]");
+    const revoking = ask.closest(".grant-rule, .grant-dialog").querySelector("[data-grant-revoking]");
     ask.addEventListener("click", () => {
       ask.hidden = true;
       revoking.hidden = false;

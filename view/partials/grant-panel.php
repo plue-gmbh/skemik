@@ -4,13 +4,15 @@ declare(strict_types=1);
 
 /* A grant anchor's reviews and issue form (`Admin\TokenController`): everyone who
    sees the screen sees a live grant's review, and `manageTokens` adds the form and
-   take-it-back, not the information. The form is the grant as a sentence: a name
+   take-it-back, not the information. A key is named once, its rules here beneath
+   it, then what is said of the key. The form is the grant as a sentence: a name
    the log signs with, one box per rule, so create and read are one key with one
    secret, and until when, since every token expires. A name already live is
    answered with every rule the new secret holds, since the newest secret is the
    whole key. The secret is shown once, in a state an outside press does not close.
    Take-it-back asks once more, since a rule taken back returns only with a new
-   secret. Handed `$badge`, `$collection`, `$back`, `$until`, `$csrf` and `$words`;
+   secret, and its buttons name their key and rule, since a popover holds several.
+   Handed `$badge`, `$collection`, `$back`, `$until`, `$csrf` and `$words`;
    `$folded` may be left out. */
 
 if (!isset($template)) {
@@ -20,42 +22,45 @@ $named = fn (string $sentence): string => str_replace($template->escape(Admin\Gr
   '<b data-grant-name>' . $template->escape($words->get('grant.this_key')) . '</b>', $template->escape($sentence));
 $anchor = 'grant-' . ($badge->field ?? 'collection') . '-';
 $folded ??= false;
+$keys = [];
+foreach ($badge->reviews as $review) {
+  $keys[$review->token->id][] = $review;
+}
 $bare = $badge->reviews === [] && $badge->offers !== [];
 ?>
 <?php if (!$folded && !$bare): ?>
   <p class="popover-label"><?= $template->escape($words->get('grant.label', ['anchor' => $badge->title])) ?></p>
 <?php endif ?>
-<?php foreach ($badge->reviews as $review): ?>
+<?php foreach ($keys as $reviews): ?>
   <div class="grant">
-    <p class="grant-sentence"><span class="grant-key"><?= $template->render('partials/glyph', ['name' => 'key'])
-      ?></span><?= $template->escape($review->sentence) ?></p>
-    <p class="grant-facts"><?= $template->escape(implode(' · ', [$review->issued, $review->expires, $review->used,
-      $review->writes])) ?></p>
-<?php if ($review->replaced !== null): ?>
-    <p class="grant-note"><?= $template->escape($review->replaced) ?></p>
+    <p class="grant-name" id="grant-key-<?= $template->escape($reviews[0]->token->id) ?>"><span
+      class="grant-key"><?= $template->render('partials/glyph', ['name' => 'key'])
+      ?></span><?= $template->escape($reviews[0]->token->label) ?></p>
+    <ul class="grant-rules">
+<?php foreach ($reviews as $review): $taking = $review->last ? 'revoke' : 'remove' ?>
+<?php $described = $template->escape('grant-key-' . $review->token->id . ' grant-rule-' . $review->rule->id) ?>
+      <li class="grant-rule"><span id="grant-rule-<?= $template->escape($review->rule->id) ?>"><?=
+        $template->escape($review->does) ?><?php if ($review->stale !== null): ?> <span
+        class="grant-note is-stale"><?= $template->escape($review->stale) ?></span><?php endif ?></span>
+<?php if ($badge->offers !== []): ?>
+        <form method="post"
+          action="/settings/tokens/<?= $template->escape($review->token->id) ?>/rules/<?= $template->escape(
+            $review->rule->id) ?>/remove" data-grant-revoking hidden>
+          <input type="hidden" name="_csrf" value="<?= $template->escape($csrf) ?>">
+          <input type="hidden" name="back" value="<?= $template->escape($back) ?>">
+          <button type="submit" class="button-danger" aria-describedby="<?= $described ?>"><?= $template->escape(
+            $words->get('grant.' . $taking . '_now')) ?></button>
+        </form>
+        <button type="button" class="button-quiet" aria-describedby="<?= $described ?>"
+          data-grant-revoke-ask><?= $template->escape($words->get('grant.' . $taking)) ?></button>
 <?php endif ?>
-<?php if ($review->stale !== null): ?>
-    <p class="grant-note is-stale"><?= $template->escape($review->stale) ?></p>
-<?php endif ?>
-<?php if ($review->others !== []): ?>
-    <p class="grant-facts"><?= $template->escape($words->get('grant.others')) ?></p>
-    <ul class="grant-others">
-<?php foreach ($review->others as $other): ?>
-      <li><?= $template->escape($other) ?></li>
+      </li>
 <?php endforeach ?>
     </ul>
-<?php endif ?>
-<?php if ($badge->offers !== []): $taking = $review->others === [] ? 'revoke' : 'remove' ?>
-    <form method="post"
-      action="/settings/tokens/<?= $template->escape($review->token->id) ?>/rules/<?= $template->escape(
-        $review->rule->id) ?>/remove" data-grant-revoking hidden>
-      <input type="hidden" name="_csrf" value="<?= $template->escape($csrf) ?>">
-      <input type="hidden" name="back" value="<?= $template->escape($back) ?>">
-      <button type="submit" class="button-danger"><?= $template->escape($words->get('grant.' . $taking . '_now'))
-        ?></button>
-    </form>
-    <button type="button" class="button-quiet is-danger grant-revoke"
-      data-grant-revoke-ask><?= $template->escape($words->get('grant.' . $taking)) ?></button>
+    <p class="grant-facts"><?php foreach ($reviews[0]->facts as $index => $fact): ?><span><?=
+      $template->escape($fact) ?><?= isset($reviews[0]->facts[$index + 1]) ? ' ·' : '' ?></span> <?php endforeach ?></p>
+<?php if ($reviews[0]->replaced !== null): ?>
+    <p class="grant-note"><?= $template->escape($reviews[0]->replaced) ?></p>
 <?php endif ?>
   </div>
 <?php endforeach ?>

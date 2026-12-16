@@ -12,6 +12,8 @@ const ARROW_ROOM = 9;
    inside the viewport sideways, and capped at that room, since a search's hits
    arrive after it is placed. An outside press (`dismissing`) and Escape close it; a press on the
    element that opened it is left to that element, whose click opens or closes.
+   One showing a secret is locked and holds the page as a dialog does: a press outside reaches nothing,
+   since another opener or a link would take the secret with it.
    It hangs at the end of the page, where Tab out of it would land past
    everything, so Tab goes round inside it (`cycle`) and Escape is the keyboard's way out. */
 function popover(anchor, content, wide = false) {
@@ -26,16 +28,22 @@ function popover(anchor, content, wide = false) {
   const unanchor = anchored(anchor, element, (at) => Object.assign(element.style, at));
   const locked = () => element.dataset.locked !== undefined;
   const escape = (event) => event.key === "Escape" && !locked() && (event.preventDefault(), close(), anchor.focus());
+  /* From the press on, since a select opens and a field takes the focus before the click. */
+  const held = ["mousedown", "click"];
+  const hold = (event) => locked() && !element.contains(event.target)
+    && (event.preventDefault(), event.stopPropagation());
   const close = () => {
     element.remove();
     unanchor();
     undismiss();
     document.removeEventListener("keydown", escape, true);
+    held.forEach((type) => document.removeEventListener(type, hold, true));
   };
   const undismiss = dismissing((node) => element.contains(node) || anchor.contains(node) || locked(), close);
   element.addEventListener("close", close);
   element.addEventListener("keydown", (event) => cycle(event, element));
   document.addEventListener("keydown", escape, true);
+  held.forEach((type) => document.addEventListener(type, hold, true));
   return { element, close };
 }
 

@@ -10,16 +10,16 @@ use Profile\FieldKind;
 use Profile\Profile;
 use Profile\TypeDefinition;
 
-/* What a list row, a grid tile or a card shows beside its label: the
-   collection's first fields in the order the organisation sets in the table, skipping
-   what no record holds, so an empty column fills no view. A value object takes
-   one place, shown by its first bearing key, an answer by its text and a price
-   by its amount, whose cell carries the currency (`Admin\Cells`), never the
-   currency alone. A long text shows its first line; a list of objects wants a
-   record screen's width. The type says the label, the date and the picture. An
-   asset shows its alt text alone, which the library is looked through to write.
-   A new record shows what the type requires besides, since a save refused for a
-   field with no cell could not be mended. */
+/* What a list row, a grid tile or a timeline's row shows beside its label, where a
+   card shows every field (`partials/card`): the collection's first fields in the
+   order the organisation sets in the table, skipping what no record holds, so an
+   empty column fills no view. A value object takes one place, shown by its first
+   bearing key, an answer by its text and a price by its amount, whose cell carries
+   the currency (`Admin\Cells`), never the currency alone. A long text shows its
+   first line; a list of objects wants a record screen's width. The type says the
+   label, the date and the picture. An asset shows its alt text alone, which the
+   library is looked through to write. A new record shows what the type requires
+   besides, since a save refused for a field with no cell could not be mended. */
 final readonly class Glance
 {
   private const WIDE = [FieldKind::Objects, FieldKind::Image];
@@ -58,7 +58,7 @@ final readonly class Glance
       => in_array($column->field->kind, [FieldKind::Date, FieldKind::DateTime, FieldKind::DateOrTime], true));
   }
 
-  /* A card's lines under its label; an asset's description is already its one field. */
+  /* A card's lines under its label; an asset's description is its alt text, named so among its fields. */
   public function prose(): ?Column
   {
     return $this->media() ? null : array_find($this->columns, fn (Column $column): bool

@@ -36,6 +36,7 @@ $named = ($title === '' ? '' : $title . ' · ') . 'Skemik' . ($app === null ? ''
 <script src="<?= $template->asset('scripts/file-picker.js') ?>" defer></script>
 <script src="<?= $template->asset('scripts/pickers.js') ?>" defer></script>
 <script src="<?= $template->asset('scripts/edge-picker.js') ?>" defer></script>
+<script src="<?= $template->asset('scripts/cell-shown.js') ?>" defer></script>
 <script src="<?= $template->asset('scripts/cell-editor.js') ?>" defer></script>
 <script src="<?= $template->asset('scripts/spine-dialog.js') ?>" defer></script>
 <script src="<?= $template->asset('scripts/ticks.js') ?>" defer></script>

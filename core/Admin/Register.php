@@ -11,8 +11,8 @@ use Storage\Collection;
 use Storage\CollectionStore;
 
 /* The Grants card's rows: every live key, newest first, worded by the
-   badge's `Grants`, so a rule reads the same on the home screen as on its
-   collection. Only the newest key of a name is re-issued, since it holds every
+   badge's `Grants`, a rule naming its collection here, since a key's rules on
+   several stand together. Only the newest key of a name is re-issued, since it holds every
    rule of the name, and a re-issue of an older one would leave the name's
    newest key the narrower. Beneath them the set-up key is issued: one key
    arranging every collection, since a script setting a fresh install up needs

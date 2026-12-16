@@ -13,8 +13,9 @@ use Support\Clock;
 use Support\Words;
 
 /* A key's facts as words, the same on a badge, in the register and in a
-   dialog: who issued it, when it runs out, when it was last used. Relative
-   where the question is whether the integration is alive. */
+   dialog: who issued it, when it runs out, when it was last used. A badge says
+   when it last wrote too, since an owner there asks whether it still writes.
+   Relative where the question is whether the integration is alive. */
 final readonly class KeyFacts
 {
   public function __construct(
@@ -66,6 +67,20 @@ final readonly class KeyFacts
     }
 
     return $this->words->get('grant.used', ['when' => $this->moments->ago($token->lastUsedAt)]);
+  }
+
+  /** Its last use and its last write, one line where the write is the newest thing known of it; a use beside a
+      write was a read, which nothing stores apart.
+      @return list<string> */
+  public function uses(Token $token): array
+  {
+    $wrote = $this->log->lastWriteBy($token->id);
+    if ($wrote === null) {
+      return [$this->used($token)];
+    }
+    $written = $this->words->get('grant.wrote', ['when' => $this->moments->agoToTheMinute($wrote)]);
+
+    return $wrote >= (string) $token->lastUsedAt ? [$written] : [$this->used($token), $written];
   }
 
   /* What a newer key of the name means for this one. */

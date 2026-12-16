@@ -12,7 +12,6 @@ return [
   'export.size' => 'Grösse',
   'update.refused_again' => 'Skemik {version} liess sich noch nicht automatisch einspielen: {reason}. Jede Stunde wird es erneut versucht, es genügt also, das zu beheben; oder die Version von Hand über diese kopieren, config.php bleibt unberührt, und der Bestand zieht beim ersten Aufruf um.',
   'grant.none' => 'Keine Vollmacht – nichts schreibt hier von aussen, und gelesen wird nur, was veröffentlicht ist.',
-  'grant.others' => 'Derselbe Schlüssel darf ausserdem:',
   'grant.secret' => 'Der Schlüssel für {name}, nur jetzt sichtbar. Nach dem Schliessen ist er weg; ein verlorener Schlüssel wird neu ausgestellt.',
   'grant.reissue_hint' => 'Ein neuer Schlüssel unter diesem Namen, mit dem Angekreuzten und nicht mehr. Der bisherige gilt bis zu seinem Datum weiter, ausser er wird hier gesperrt.',
   'media.lost' => 'Die Datei kam nicht an. Grösser als {limit} nimmt dieser Server nicht an.',

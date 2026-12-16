@@ -73,7 +73,7 @@ final readonly class RecordWords
     /* Drawn as that locale reads it, a select's word and a target's name
        included, while the row still names the record as it is written. */
     $drawn = fn (array $shownColumns, Entity $shown): SheetRow
-      => $this->sheet->rows($account, $shownColumns, [$shown->withLocale($locale)])[0]->withEntity($shown);
+      => $this->sheet->rows($account, $shownColumns, [$shown], $locale)[0];
     $read = $drawn($reading, $localised->shown($entity, $locale));
     $editing = array_values(array_filter($columns, fn (Column $column): bool => $column->editable
       && (in_array($column->field->key, $localised->fields(), true)

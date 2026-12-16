@@ -14,40 +14,35 @@ use Domain\EntityId;
 use Domain\Status;
 use Domain\Exceptions\EntityNotFound;
 use Profile\Profile;
-use Storage\ActivityLog;
 use Storage\Collection;
 use Storage\CollectionField;
 use Storage\CollectionStore;
 use Storage\EntityRepository;
-use Support\Clock;
 use Support\Words;
 
-/* The grants a collection's badges draw, each reviewed, and every rule worded as
-   the sentence it was written as. Only live tokens mark: an expired or revoked
-   one draws nothing, or the badge would keep reporting an integration that has
-   already stopped. A rule for a field the collection no longer carries has no
-   column to stand on, so it is drawn on the collection's badge, marked stale.
-   A rule's subject is named as a chip names its target: by its label where the
-   reader reads it, else as missing, since the badge is drawn for every colleague
-   who opens the collection and a name is the disclosure a record was not. A
-   record's own badge reviews the rules bound to it alone and offers `set` and
-   `read` on it, never `create`, which no record can bind. */
+/* The grants a collection's badges draw, each reviewed, and every rule in
+   words. Only live tokens mark: an expired or revoked one draws nothing, or the
+   badge would keep reporting an integration that has already stopped. A rule
+   for a field the collection no longer carries has no column to stand on, so it
+   is drawn on the collection's badge, marked stale. A rule's subject is named
+   as a chip names its target: by its label where the reader reads it, else as
+   missing, since the badge is drawn for every colleague who opens the
+   collection and a name is the disclosure a record was not. A record's own
+   badge reviews the rules bound to it alone and offers `set` and `read` on it,
+   never `create`, which no record can bind. */
 final readonly class Grants
 {
   /* The marker the issue form writes the typed name over. */
   public const NAME = '{name}';
-  private const WEEK = 'P7D';
 
   public function __construct(
     private GrantRepository $grants,
     private LiveKeys $keys,
     private EntityRepository $entities,
     private CollectionStore $collections,
-    private ActivityLog $log,
     private Rows $rows,
     private Profile $profile,
     private KeyFacts $facts,
-    private Clock $clock,
     private Words $words,
     private Label $label = new Label(),
   ) {}
@@ -142,14 +137,7 @@ final readonly class Grants
     return $offers;
   }
 
-  /* The rule as the sentence it was written as; `$name` stands where the token's
-     name goes, so the issue form can write it as it is typed. */
-  public function sentence(Grant $rule, string $name, Account $account): string
-  {
-    return $this->words->get('grant.sentence', ['name' => $name, 'does' => $this->rule($rule, $account)]);
-  }
-
-  /* The sentence after the name, for where the key is named once above its rules. */
+  /* A rule after its key's name and naming its collection, for where a key's rules on several stand together. */
   public function rule(Grant $rule, Account $account): string
   {
     return implode(' · ', [$this->does($rule), ...$this->qualifiers($rule, $account)]);
@@ -162,7 +150,6 @@ final readonly class Grants
       ['collection' => $collection->name, 'field' => $field === null ? '' : $this->fieldLabel($collection, $field)]);
   }
 
-  /* What the rule allows, the sentence's second half. */
   private function does(Grant $rule): string
   {
     $collection = $this->collections->bySlug($rule->collection);
@@ -173,36 +160,39 @@ final readonly class Grants
       $values);
   }
 
+  /* A rule where its collection is named already. */
+  private function short(Grant $rule, Account $account): string
+  {
+    $field = $rule->field === null ? ''
+      : $this->fieldLabel($this->collections->bySlug($rule->collection), $rule->field);
+    $key = 'grant.does_' . $rule->capability->value . ($rule->field === null ? '' : '_field');
+
+    return implode(', ', [$this->words->get($key, ['field' => $field]), ...$this->qualifiers($rule, $account)]);
+  }
+
   /** @param array<string, Token> $live */
   private function review(Account $account, Token $token, Grant $rule, array $live): GrantReview
   {
-    $others = array_values(array_filter($this->grants->forToken($token),
-      fn (Grant $other): bool => $other->id !== $rule->id));
     $newer = array_find($live, fn (Token $other): bool => $this->keys->alike($other->label, $token->label)
       && strcmp($other->id, $token->id) > 0);
-    $since = $this->clock->now()->sub(new \DateInterval(self::WEEK))->format(Clock::STORED);
 
-    return new GrantReview($token, $rule, $this->sentence($rule, $token->label, $account),
-      $this->facts->issued($token), $this->facts->expiry($token), $this->facts->used($token),
-      $this->words->get('grant.writes', ['n' => $this->words->number($this->log->writesBy($token->id, $since))]),
-      $this->lines($others, $account),
+    return new GrantReview($token, $rule, $this->short($rule, $account),
+      [$this->facts->issued($token), $this->facts->expiry($token), ...$this->facts->uses($token)],
+      count($this->grants->forToken($token)) === 1,
       $newer === null ? null : $this->facts->replaced($token, $newer), $this->stale($rule));
   }
 
   /** A key's rules, one line per set of collections allowed the same, since a
       setup key holds four rules on every collection and a sentence each hides
       which collections it reaches, as a line each hides that they are all.
-      @param list<Grant> $others
+      @param list<Grant> $rules
       @return list<string> */
-  public function lines(array $others, Account $account): array
+  public function lines(array $rules, Account $account): array
   {
     $lines = [];
-    foreach ($others as $rule) {
+    foreach ($rules as $rule) {
       $collection = $this->collections->bySlug($rule->collection);
-      $key = 'grant.does_' . $rule->capability->value . ($rule->field === null ? '' : '_field');
-      $field = $rule->field === null ? '' : $this->fieldLabel($collection, $rule->field);
-      $lines[$collection?->name ?? $rule->collection->value][] = implode(', ',
-        [$this->words->get($key, ['field' => $field]), ...$this->qualifiers($rule, $account)]);
+      $lines[$collection?->name ?? $rule->collection->value][] = $this->short($rule, $account);
     }
     $alike = [];
     foreach ($lines as $name => $parts) {

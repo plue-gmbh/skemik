@@ -3649,9 +3649,33 @@ a.cell {
   border-bottom: 1px solid var(--border-hairline);
 }
 
-.grant-sentence {
+.grant-name {
   margin: 0 0 4px;
   font-weight: 500;
+}
+
+.grant-rules {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.grant-rule {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.grant-rule .button-quiet,
+.grant-rule .button-danger {
+  margin-right: -9px;
+  padding: 4px 9px;
+  font-size: 12px;
+}
+
+.grant-rule .button-danger {
+  margin-right: 0;
 }
 
 .grant-key {
@@ -3665,7 +3689,7 @@ a.cell {
   margin-right: 3px;
 }
 
-.grant-sentence .grant-key {
+.grant-name .grant-key {
   margin-right: 6px;
 }
 
@@ -3676,6 +3700,10 @@ a.cell {
   font-size: 11.5px;
 }
 
+.grant-facts > span {
+  display: inline-block;
+}
+
 .account-dialog .grant-note {
   margin-top: 0;
 }
@@ -3683,21 +3711,6 @@ a.cell {
 .grant-note.is-stale,
 .grant-error {
   color: var(--status-error);
-}
-
-.grant-others {
-  margin: 4px 0 0;
-  padding-left: 18px;
-  color: var(--text-secondary);
-  font-size: 11.5px;
-}
-
-.grant form {
-  margin-top: 8px;
-}
-
-.grant > .grant-revoke {
-  margin-top: 8px;
 }
 
 .button-quiet.is-danger,
@@ -5863,7 +5876,7 @@ a.spine-mono {
 
 .cards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
   gap: 14px;
   margin: 0;
   padding: 0;
@@ -5918,7 +5931,7 @@ a.spine-mono {
   position: relative;
   display: grid;
   place-items: center;
-  aspect-ratio: 16 / 9;
+  aspect-ratio: 5 / 2;
   overflow: hidden;
   border-bottom: 1px solid var(--border);
   background: var(--surface-sunken);
@@ -5989,29 +6002,61 @@ a.spine-mono {
 .card-fields {
   display: grid;
   grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
-  align-items: center;
+  align-items: start;
   column-gap: 14px;
-  margin-top: auto;
   padding-top: 8px;
   border-top: 1px solid var(--border-hairline);
 }
 
 .card-name {
   max-width: 130px;
-  overflow: hidden;
+  padding: 6px 0;
   color: var(--text-tertiary);
   font-size: 11.5px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+
+.card-name:has(+ [data-off]),
+.card-fields .sheet-cell[data-off] {
+  display: none;
 }
 
 .card-fields .cell {
   color: var(--text-secondary);
   font-size: 12.5px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
-.card-fields .chips {
-  flex-wrap: nowrap;
+.card-fields .chip-label,
+.card-fields .chip-says,
+.card-fields .pair-value {
+  max-width: none;
+  white-space: normal;
+}
+
+.card-fields .pairs {
+  max-width: 100%;
+}
+
+.card-fields .pair-name {
+  flex: none;
+  max-width: 60%;
+}
+
+.card-fields .chip-mark,
+.card-fields .chip-preview {
+  flex: none;
+}
+
+.card-fields .kind-cell-longtext .cell-shown,
+.card-fields .kind-cell-markdown .cell-shown {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
 }
 
 .grid-new {

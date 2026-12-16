@@ -53,6 +53,7 @@ final readonly class Cells
         && array_any($links, fn (CellLink $each): bool => $each->href !== null) ? $links : [],
       'says' => array_map(fn (Chip $chip): string => $this->says($chip, $entity->locale), $chips),
       'pairs' => !$empty && array_any($rows, fn (CellLink $row): bool => $row->value !== null) ? $rows : [],
+      'picks' => $field->kind === FieldKind::Select ? $this->picks($field, $value) : [],
       'shown' => match (true) {
         $empty => '',
         $range && is_array($value) => $this->ranges($value),
@@ -94,10 +95,20 @@ final readonly class Cells
       $field->kind === FieldKind::DateOrTime => str_ends_with((string) $value, 'Z')
         ? $this->moments->time((string) $value) : $this->moments->day((string) $value),
       $field->kind === FieldKind::Duration => $this->duration((string) $value),
-      $field->kind === FieldKind::Select => $this->terms->word($field, (string) $value, $this->chrome()),
       $field->kind === FieldKind::LongText => strtok((string) $value, "\n") ?: '',
       default => is_bool($value) ? '' : (string) $value,
     };
+  }
+
+  /** What a select holds, each term with its word.
+      @param string|int|float|bool|array<array-key, mixed>|null $value
+      @return array<array-key, string> */
+  private function picks(FieldDefinition $field, string|int|float|bool|array|null $value): array
+  {
+    $terms = array_filter(is_array($value) ? $value : [$value], is_string(...));
+
+    return array_combine($terms, array_map(fn (string $term): string
+      => $this->terms->word($field, $term, $this->chrome()), $terms));
   }
 
   private function chrome(): Locale
@@ -111,8 +122,8 @@ final readonly class Cells
   {
     $said = $chip->edge?->qualifiersIn($in) ?? [];
     $spelt = fn (Qualifier $key): string => $this->spelt($said, $key);
-    $span = $spelt(Qualifier::StartDate) . '–' . $spelt(Qualifier::EndDate);
-    $parts = [$spelt(Qualifier::RoleName), $spelt(Qualifier::Name), $span === '–' ? '' : $span,
+    $span = $this->moments->span($spelt(Qualifier::StartDate) ?: null, $spelt(Qualifier::EndDate) ?: null);
+    $parts = [$spelt(Qualifier::RoleName), $spelt(Qualifier::Name), (string) $span,
       $spelt(Qualifier::MembershipNumber), $spelt(Qualifier::MembershipPointsEarned), $spelt(Qualifier::Description)];
 
     return implode(' · ', array_filter($parts, fn (string $part): bool => $part !== ''));
@@ -219,22 +230,27 @@ final readonly class Cells
     return $named;
   }
 
-  /** What a row says beside its name: the first group of its `said` keys it holds any of, read as a range, and
-      its unit after it; null where it holds none.
+  /** What a row says beside its name: the first group of its `said` keys it holds any of, read as a range, its
+      unit after it, and the days it is valid, which tell summer hours from winter's; null where it holds none.
+      Midnight to midnight is open no time at all, the form a closed day is written in, so it says closed.
       @param array<array-key, mixed> $row
       @param \Closure(array<array-key, mixed>, string): ?string $spoken */
   private function said(ValueObject $object, array $row, \Closure $spoken): ?string
   {
-    foreach ($object->said as $group) {
-      $parts = array_filter(array_map(fn (string $key): ?string => $spoken($row, $key), $group), is_string(...));
-      if ($parts !== []) {
-        $unit = $spoken($row, 'unitCode');
+    $held = fn (array $keys): array => array_filter(array_map(fn (string $key): ?string => $spoken($row, $key),
+      $keys), is_string(...));
+    $parts = array_find(array_map($held, $object->said), fn (array $group): bool => $group !== []) ?? [];
+    $unit = $spoken($row, 'unitCode');
+    $range = match (true) {
+      $parts === [] => null,
+      $parts === ['00:00', '00:00'] => $this->words->get('cell.closed'),
+      default => implode('–', array_unique($parts)) . ($unit === null ? '' : ' ' . $unit),
+    };
+    $days = in_array('validThrough', $object->keys, true)
+      ? $this->moments->span($spoken($row, 'validFrom'), $spoken($row, 'validThrough')) : null;
+    $said = array_filter([$range, $days], is_string(...));
 
-        return implode('–', array_unique($parts)) . ($unit === null ? '' : ' ' . $unit);
-      }
-    }
-
-    return null;
+    return $said === [] ? null : implode(' · ', $said);
   }
 
   /* One key of a row as a cell reads it, a number in the chrome's spelling and a time to the minute; null

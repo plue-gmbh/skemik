@@ -78,6 +78,18 @@ final readonly class Moments
     return $twice ? $named : $named . ', ' . $this->ago($at);
   }
 
+  /* From when to when, its ends worded already: a single day said once, and an open end in words, since a dash
+     with nothing after it reads as a slip; null where neither is known. */
+  public function span(?string $from, ?string $through): ?string
+  {
+    return match (true) {
+      $from === null && $through === null => null,
+      $through === null => $this->words->get('cell.from', ['date' => $from]),
+      $from === null => $this->words->get('cell.until', ['date' => $through]),
+      default => implode('–', array_unique([$from, $through])),
+    };
+  }
+
   /* The install's wall time read back as a wall time, so no zone moves it twice. */
   private function worded(string|\DateTimeInterface $at, int $style): string
   {

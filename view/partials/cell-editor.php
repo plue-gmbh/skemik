@@ -68,7 +68,6 @@ if (!isset($template)) {
             :aria-pressed="draft === null ? 'true' : 'false'"
             @click="finish(null, null)">{{ words['sheet.empty_option'] }}</button>
         </div>
-        <p class="popover-hint">{{ words['sheet.term_hint'] }}</p>
         <div class="picker-foot" v-if="many">
           <button type="button" class="button-primary" @click="finish(draft, null)">{{ words['picker.done'] }}</button>
         </div>

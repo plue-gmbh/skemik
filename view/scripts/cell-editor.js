@@ -1,12 +1,10 @@
 /* The cell editor component (`view/partials/cell-editor.php` holds its template
-   and contract), one for the table and the record screen alike, and how a
-   pending value is drawn in its cell until the server draws it. It ends once: a
-   blur that follows Enter must not commit a second time. Every word it shows is
-   handed in by the island that mounts it. */
+   and contract), one for the table and the record screen alike; the value it
+   leaves pending is drawn by `cell-shown.js`. It ends once: a blur that follows
+   Enter must not commit a second time. Every word it shows is handed in by the
+   island that mounts it. */
 
-const DURATION = /^P(?:(\d+)Y)?(?:(\d+)M)?(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/;
 const UNITS = ["Y", "M", "W", "D", "H", "m", "S"];
-const UNIT_WORDS = ["years", "months", "weeks", "days", "hours", "minutes", "seconds"];
 const INPUTS = { text: "text", link: "url", number: "number", date: "text",
   date_time: "datetime-local", date_or_time: "text", time: "time", select: "text" };
 const MOVES = { Enter: null, ArrowDown: [1, 0], ArrowUp: [-1, 0], Tab: [0, 1] };
@@ -162,136 +160,4 @@ function showKinds(row, kinds) {
   row.querySelectorAll("[data-of-kind]").forEach((cell) => {
     cell.toggleAttribute("data-off", ![].concat(kinds ?? []).includes(cell.dataset.ofKind));
   });
-}
-
-/* A pending value, drawn plainly until the server draws it for real. */
-function cellShown(field, value, terms, language, words) {
-  const span = document.createElement("span");
-  if (field.kind === "boolean") {
-    span.className = "switch" + (value ? " is-on" : "");
-    span.append(document.createElement("i"));
-    return span;
-  }
-  if (Array.isArray(value) && value.length > 0) return listShown(field, value, terms, language, words);
-  span.textContent = value === null || Array.isArray(value) ? "—"
-    : typeof value === "number" ? numberShown(value, language)
-    : field.kind === "select" ? terms[value] ?? value
-    : field.kind === "duration" ? durationShown(String(value), words)
-    : ["date_time", "date_or_time"].includes(field.kind) ? wallShown(value)
-    : String(value);
-  return span;
-}
-
-/* A wall time as a person writes one, a space after the day and no seconds where they are none. */
-const wallShown = (value) => String(value).replace(/^(\d{4}-\d\d-\d\dT\d\d:\d\d):00$/, "$1").replace("T", " ");
-
-const numberShown = (value, language) => new Intl.NumberFormat(language, { maximumFractionDigits: 20,
-  useGrouping: Math.abs(value) >= 10000 }).format(value);
-
-/* As `Admin\Cells` draws it, `2 Std.`: the stored `PT2H` reads as a code to most people. */
-function durationShown(value, words) {
-  const parts = DURATION.exec(value);
-  return parts ? UNIT_WORDS.flatMap((unit, index) => (parts[index + 1] === undefined ? []
-    : [fill(words["duration." + unit], { n: parts[index + 1] })])).join(" ") : value;
-}
-
-function listShown(field, value, terms, language, words) {
-  const span = document.createElement("span");
-  if (field.edge) {
-    span.className = "chips";
-    value.forEach((item) => span.append(chipShown(item, language, words)));
-    return span;
-  }
-  const word = (each) => (field.kind === "select" ? terms[each] ?? each : String(each));
-  const read = rowReader(field, terms, language);
-  const name = (row) => rowName(row, field, words, read);
-  const names = field.kind === "objects" ? value.map(name).filter((each) => each) : [];
-  if (field.kind === "objects" && value.some((row) => name(row) && read.said(row) !== null)) {
-    return pairsShown(value.filter(name).map((row) => [name(row), read.said(row)]));
-  }
-  span.textContent = field.kind !== "objects" ? value.map(word).join(", ")
-    : names.join(", ") || fill(words["cell.entries"], { n: value.length });
-  return span;
-}
-
-/* Rows holding a value beside their name, as `partials/cell` draws them, both said to a screen reader. */
-function pairsShown(pairs) {
-  const span = Object.assign(document.createElement("span"), { className: "pairs" });
-  pairs.forEach(([name, value], index) => {
-    const hidden = (text) => Object.assign(document.createElement("span"), { className: "visually-hidden",
-      textContent: text });
-    const pair = Object.assign(document.createElement("span"), { className: "pair" });
-    pair.append(Object.assign(document.createElement("span"), { className: "pair-name", textContent: name }));
-    if (value !== null) {
-      pair.append(hidden(": "), Object.assign(document.createElement("span"), { className: "pair-value",
-        textContent: value }));
-    }
-    span.append(...(index === 0 ? [] : [hidden(", ")]), pair);
-  });
-  return span;
-}
-
-/* How `Admin\Cells` reads a row: a key as its word, a number in the chrome's spelling and a time to the minute,
-   and beside its name the first group of its `said` keys it holds any of, as a range with its unit after it. */
-function rowReader(field, terms, language) {
-  const key = (row, name) => {
-    const held = row?.[name];
-    if (typeof held === "number") return numberShown(held, language);
-    if (typeof held !== "string" || held === "") return null;
-    return field.choices[name] ? terms[held] ?? held
-      : field.kinds[name] === "time" ? held.replace(/^(\d\d:\d\d):00$/, "$1") : held;
-  };
-  const said = (row) => {
-    const group = field.said.find((keys) => keys.some((each) => key(row, each) !== null));
-    if (group === undefined) return null;
-    const unit = key(row, "unitCode");
-    return [...new Set(group.map((each) => key(row, each)).filter((part) => part !== null))].join("–")
-      + (unit === null ? "" : " " + unit);
-  };
-  return { key, said };
-}
-
-function rowName(row, field, words, read) {
-  const key = (row?.name ?? null) === null ? field.bearing[0] : "name";
-  const name = row?.[key];
-  if (["string", "number"].includes(typeof name)) return read.key(row, key) ?? "";
-  return name?.label !== undefined ? (name.gone ? words["cell.gone"] : name.label) : "";
-}
-
-/* One target as `partials/cell` draws it. */
-function chipShown(item, language, words) {
-  const chip = document.createElement("span");
-  if (item.gone) {
-    chip.className = "chip is-gone";
-    chip.textContent = words["cell.gone"];
-    return chip;
-  }
-  chip.className = "chip";
-  const mark = glyphMark(item.glyph);
-  const label = Object.assign(document.createElement("span"), { className: "chip-label", textContent: item.label });
-  chip.append(mark, label);
-  if (item.preview) {
-    mark.after(Object.assign(document.createElement("img"), { className: "chip-preview", src: item.preview, alt: "" }));
-  }
-  const says = saysShown({ ...item.hints, ...item.qualifiers }, language);
-  if (says !== "") {
-    chip.append(Object.assign(document.createElement("span"), { className: "chip-says", textContent: says }));
-  }
-  return chip;
-}
-
-/* What an edge says of its target as `Admin\Cells` draws it, „CTO · 2021–2024“, its description last;
-   another locale's words stand over the ones it was written with. */
-function saysShown(said, language) {
-  const spelt = (key) => {
-    const value = said[key];
-    if (typeof value === "number") return numberShown(value, language);
-    if (typeof value !== "string") return "";
-    const day = new Date(value + "T00:00:00Z");
-    return !key.endsWith("Date") || !/^\d{4}-\d\d-\d\d$/.test(value) || Number.isNaN(day.getTime()) ? value
-      : new Intl.DateTimeFormat(language, { dateStyle: "medium", timeZone: "UTC" }).format(day);
-  };
-  const span = spelt("startDate") + "–" + spelt("endDate");
-  return [spelt("roleName"), spelt("name"), span === "–" ? "" : span, spelt("membershipNumber"),
-    spelt("membershipPointsEarned"), spelt("description")].filter((part) => part !== "").join(" · ");
 }

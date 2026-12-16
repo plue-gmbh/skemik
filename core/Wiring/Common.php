@@ -193,8 +193,8 @@ final readonly class Common
 
   public function reviews(): Grants
   {
-    return new Grants($this->grants, $this->keys(), $this->entities, $this->collections, $this->log,
-      $this->rows, $this->named, $this->facts(), $this->clock, $this->words);
+    return new Grants($this->grants, $this->keys(), $this->entities, $this->collections, $this->rows,
+      $this->named, $this->facts(), $this->words);
   }
 
   public function keys(): LiveKeys

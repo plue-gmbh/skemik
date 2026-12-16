@@ -5,7 +5,7 @@ declare(strict_types=1);
 /* Grants, `manageTokens` only: the token register, the question what may write
    here asked the other way round and the only place a whole key is seen, so no
    settings screen lists keys. Only the owner sees it, since every row is a revoke;
-   what a key may do is no secret, and each collection's badge shows it to everyone.
+   what a key may do is no secret, and each collection's badge shows everyone what it may do there.
    Who writes in is a different question from where it can be read, so this is no
    footer of an addresses table. Beneath the rows the set-up key is issued through
    the badge's own form and route (`Admin\TokenController`): four boxes, each a rule

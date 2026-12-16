@@ -166,13 +166,17 @@ final readonly class Rows
     $derived = new Derivations($this->profile, $this->schema, $this->entities, $this->relations,
       fn (Entity $row): bool => $this->readable($account, $row), $this->readings($account, $collections),
       $this->clock);
-    $computed = array_filter($columns, fn (Column $column): bool => Computed::holds($column->field));
+    $computed = array_filter($columns, fn (Column $column): bool => Computed::holds($column->field)
+      || $column->field->derivation?->function === Derived::Locale);
 
     return function (Entity $entity) use ($derived, $computed): Entity {
       $props = $entity->props;
       foreach ($computed as $column) {
-        $props = $props->with($column->field->key, $column->field->derivation?->function === Derived::Range
-          ? $derived->offerRanges($entity, $column->field) : $derived->value($entity, $column->field));
+        $props = $props->with($column->field->key, match ($column->field->derivation?->function) {
+          Derived::Locale => $entity->locale->tag,
+          Derived::Range => $derived->offerRanges($entity, $column->field),
+          default => $derived->value($entity, $column->field),
+        });
       }
 
       return $entity->withProps($props);

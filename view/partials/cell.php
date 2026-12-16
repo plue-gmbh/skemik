@@ -10,8 +10,8 @@ declare(strict_types=1);
    target stands inside its chip, so in a list it reads as that member's, and the chip's title holds a long name
    whole. A Markdown field's links to records are counted here and drawn on the record screen (`Admin\Prose`).
    A row's value beside its name is framed lighter than a chip, since a row is no record. Handed `$kind`,
-   `$value`, `$shown`, `$chips`, `$empty` and `$words`, and `$locale`, `$many`, `$linked`, `$links`, `$pairs`
-   and `$says`, which an empty cell leaves out, and `$named`, which a blank row's empty cell shows where no
+   `$value`, `$shown`, `$chips`, `$empty` and `$words`, and `$locale`, `$many`, `$linked`, `$links`, `$pairs`,
+   `$picks` and `$says`, which an empty cell leaves out, and `$named`, which a blank row's empty cell shows where no
    heading names it. */
 
 use Profile\FieldKind;
@@ -22,6 +22,7 @@ if (!isset($template)) {
 $linked ??= true;
 $links ??= [];
 $pairs ??= [];
+$picks ??= [];
 $many ??= false;
 $says ??= [];
 /* A name in the dash's place is text to read, so `is-named` draws it at 4.5:1 on a required cell's tint too. */
@@ -44,6 +45,10 @@ $chip = function (Admin\Chip $chip, string $said) use ($template, $words, $linke
     $tag, $template->escape($chip->label . ' · ' . $chip->title), $mark, $picture,
     $template->escape($chip->label), $said, $link ? 'a' : 'span', $noAlt);
 };
+$pill = fn (int|string $term, string $word): string => sprintf('<span class="pill"%s>%s</span>',
+  $word === (string) $term ? ''
+    : ' title="' . $template->escape($words->get('cell.term', ['term' => (string) $term])) . '"',
+  $template->escape($word));
 ?>
 <?php if ($empty): ?>
 <span class="cell-empty<?= $named === null ? '' : ' is-named' ?>"
@@ -67,10 +72,9 @@ $chip = function (Admin\Chip $chip, string $said) use ($template, $words, $linke
 <?php elseif ($kind === FieldKind::Boolean): ?>
 <span class="switch<?= $value === true ? ' is-on' : '' ?>" aria-hidden="true"><i></i></span><span
   class="visually-hidden"><?= $template->escape($words->get($value === true ? 'cell.yes' : 'cell.no')) ?></span>
-<?php elseif ($kind === FieldKind::Select): ?>
-<span class="pill"<?= $shown !== $value ? ' title="'
-  . $template->escape($words->get('cell.term', ['term' => (string) $value]))
-  . '"' : '' ?>><?= $template->escape($shown) ?></span>
+<?php elseif ($picks !== []): $pills = array_map($pill, array_keys($picks), $picks) ?>
+<?= count($pills) === 1 ? $pills[0] : '<span class="chips">'
+  . implode('<span class="visually-hidden">, </span>', $pills) . '</span>' ?>
 <?php elseif (($kind->isReference() || $chips !== []) && !$many): ?>
 <?= $chip($chips[0], $says[0] ?? '') ?>
 <?php elseif ($kind->isReference()): ?>

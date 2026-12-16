@@ -6,10 +6,11 @@ declare(strict_types=1);
    to a new record's `POST`, as the table's rows are: the tick where the account
    writes, the picture where the collection carries an image, it and the label
    both the link to the record, the spine chip beneath, the first line of its
-   long text, and the collection's first fields (`Admin\Glance`) as the table's
-   cells, each named on the card, since a card has room for the name a list row
-   only titles. Without a record it is the blank card + New record clones, its
-   label a cell until it has an address, its fields keeping their dash beside their name.
+   long text, and every other field of the collection as the table's cells, each
+   named and its value whole, only a long text being cut, so a record is read
+   here without opening it. An empty one keeps its dash, since that is where it is
+   filled. Without a record it is the blank card + New record clones, its label a
+   cell until it has an address.
    Handed `$row`, null for the blank row, `$columns`, `$items`, `$glance`, `$collection`, `$firstLocale`, `$ticks`
    and `$words`. */
 
@@ -25,7 +26,7 @@ $own = $items->own($row);
 $label = $glance->label();
 $prose = $glance->prose();
 $alt = $glance->media() && str_starts_with((string) $entity?->props->string('encoding_format'), 'image/');
-$fields = array_filter($glance->shown(4, $row === null), fn (Admin\Column $column): bool => $column !== $prose);
+$fields = array_filter($columns, fn (Admin\Column $column): bool => $column !== $label && $column !== $prose);
 $pictured = $glance->media() || $glance->image() !== null;
 $picture = $template->render('partials/item-picture', ['row' => $row, 'glance' => $glance,
   'collection' => $collection, 'class' => 'card-picture']);

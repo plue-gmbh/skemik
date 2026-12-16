@@ -37,16 +37,17 @@ final readonly class Sheet
   /**
    * @param list<Column> $columns
    * @param list<Entity> $records
+   * @param ?Locale $in the locale whose words the records hold, where it is not their own
    * @return list<SheetRow>
    */
-  public function rows(Account $account, array $columns, array $records): array
+  public function rows(Account $account, array $columns, array $records, ?Locale $in = null): array
   {
     $held = $this->collections->all();
     $stating = $this->rows->stating($account, $columns, $held);
 
-    return array_map(function (Entity $entity) use ($account, $columns, $held, $stating): SheetRow {
-      $chips = $this->rows->chips($account, $entity, $held);
-      $stated = $stating($entity);
+    return array_map(function (Entity $entity) use ($account, $columns, $held, $stating, $in): SheetRow {
+      $chips = $this->rows->chips($account, $entity->withLocale($in ?? $entity->locale), $held);
+      $stated = $stating($entity)->withLocale($in ?? $entity->locale);
       $cells = [];
       foreach ($columns as $column) {
         $key = $column->field->key;

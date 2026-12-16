@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /* One key's dialog on the Grants card (`view/scripts/grants.js`): who issued it, until when, when it was last
-   used, and each of its rules as the badge words it after the key's name. The name's newest key is re-issued
+   used, and each of its rules, naming the collection the badge leaves out. The name's newest key is re-issued
    here, its rules ticked as they stand and a stale one not, so renewing a key is one press and a rule left out
    on the way is the narrowing a live key cannot take; past five live rules one press unticks them all, or
    ticks the live ones where none is, so a key narrowed to a few is ticked anew and a stale rule only by hand.

@@ -33,9 +33,4 @@ final readonly class SheetRow
     public ?Locale $words = null,
     public bool $unread = false,
   ) {}
-
-  public function withEntity(Entity $entity): self
-  {
-    return clone($this, ['entity' => $entity]);
-  }
 }
