@@ -33,13 +33,13 @@ final readonly class DumpManifest
       ...($filed === null ? [] : ['file' => $filed[0]])];
   }
 
-  /** @param list<array<string, mixed>> $entries */
-  public function of(array $entries): array
+  /** @return array<string, mixed> what stands before the records */
+  public function head(): array
   {
     return ['@context' => 'https://schema.org', '@type' => 'Dataset',
       'name' => 'Skemik export', 'dateCreated' => $this->clock->now()->format(Clock::STORED),
       'creator' => ['@type' => 'Person', 'name' => $this->actor],
       'scope' => $this->taker->read->stored() ?? 'every type',
-      'authoritative' => Export::AUTHORITATIVE, 'records' => $entries];
+      'authoritative' => Export::AUTHORITATIVE];
   }
 }

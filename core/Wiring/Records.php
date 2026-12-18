@@ -12,6 +12,7 @@ use Admin\FieldController;
 use Admin\FieldEdits;
 use Admin\HeldTargets;
 use Admin\ImportController;
+use Admin\ListExportController;
 use Admin\MediaController;
 use Admin\Pointers;
 use Admin\Prose;
@@ -29,6 +30,8 @@ use Admin\TrashController;
 use Auth\Account;
 use Domain\Entity;
 use Feed\Columns;
+use Feed\ListExport;
+use Feed\PublicFilter;
 use Http\Endpoint;
 use Http\Response;
 use Http\Route;
@@ -66,6 +69,8 @@ final readonly class Records
       Endpoint::RecordsImport => $this->importController($account())->take($account(), $common->request,
         $segment('collection')),
       Endpoint::RecordsTemplate => $this->importController($account())->template($account(),
+        $segment('collection')),
+      Endpoint::RecordsExport => $this->listExport($account())->take($account(), $common->request,
         $segment('collection')),
       Endpoint::RecordPatch => $this->recordController()->patch($account(), $common->request,
         $segment('collection'), $segment('id')),
@@ -168,6 +173,17 @@ final readonly class Records
         new Edges($common->schema, $common->predicates, $common->targets, $reads), $origin, $reads),
       $common->validator, $common->showing(), $common->entities, $common->profile, $common->settings,
       $common->session, $common->uuid, $common->clock, $common->csrf, $common->words, $common->db);
+  }
+
+  private function listExport(Account $account): ListExportController
+  {
+    $common = $this->common;
+    $filter = new PublicFilter($common->profile, $common->clock, null, $account->read);
+    return new ListExportController($this->collectionController(), $common->authorizer, $common->bar(),
+      new ListExport($common->documents, new Columns($common->profile, $common->schema), $common->entities,
+        $filter, $common->profile, $common->words), $common->entities, $common->settings, $common->log,
+      $common->uuid, $common->clock, $common->csrf, $common->limit(30, 3600), $common->session, $common->words,
+      $common->premises->data);
   }
 
   private function translationController(): TranslationController

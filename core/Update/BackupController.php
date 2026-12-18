@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Update;
 
 use Admin\ConfigFile;
-use Admin\DataLayout;
 use Admin\FeedPanel;
 use Admin\Frame;
 use Admin\Moments;
@@ -23,7 +22,6 @@ use Support\Clock;
 use Support\Template;
 use Support\Words;
 use Support\Zip;
-use Support\ZipFailed;
 
 /* `/settings/backups`, `runBackup`: the snapshots newest first, each with when
    it was taken, what for, its size and its path, since an operator whose next
@@ -39,13 +37,11 @@ use Support\ZipFailed;
 final readonly class BackupController
 {
   private const LARGE_BYTES = 1_000_000_000;
-  private const STALE_SECONDS = 3600;
 
   public function __construct(
     private Authorizer $authorizer,
     private Backup $backup,
     private Restore $restore,
-    private Zip $box,
     private ConfigFile $config,
     private Frame $frame,
     private Session $session,
@@ -76,7 +72,7 @@ final readonly class BackupController
       $taken = $this->backup->take(Occasion::Manual);
       $this->session->keep('backups', $this->words->get('backups.taken', ['name' => $taken->name]));
     } catch (SnapshotFailed $failure) {
-      return $this->refused($this->words->get('backups.refused', ['reason' => $failure->getMessage()]));
+      return $this->refused($this->words->get('backups.refused', ['reason' => $failure->cause->worded($this->words)]));
     }
 
     return Response::redirect('/settings/backups');
@@ -107,7 +103,7 @@ final readonly class BackupController
       $notice = $this->backup->locked(fn () => $this->restore->put($snapshot, $account->id)) ? null
         : $this->words->get('backups.busy');
     } catch (SnapshotFailed $failure) {
-      $notice = $this->words->get('backups.unrestored', ['reason' => $failure->getMessage()]);
+      $notice = $this->words->get('backups.unrestored', ['reason' => $failure->cause->worded($this->words)]);
     }
     if ($notice !== null) {
       return $this->refused($notice);
@@ -117,29 +113,28 @@ final readonly class BackupController
     return Response::redirect('/login')->after(static function (): void {});
   }
 
-  /* The box leaves `staging/` once sent or given up, as an export's does. */
+  /* Under the snapshot's own name, and `media/` written even empty, since a restore wants the folder. */
   public function download(Request $request, string $name): Response
   {
     $this->csrf->require($request);
     $this->authorizer->requireHuman(Capability::RunBackup);
-    $snapshot = $this->backup->named($name) ?? throw RouteNotFound::for($request->method, $request->path);
-    $this->sweep();
-    $unfit = $this->unfit($snapshot);
-    if ($unfit !== null) {
-      return $this->refused($unfit);
-    }
-    try {
-      $this->pack($snapshot);
-    } catch (ZipFailed $failure) {
-      $this->box->discard();
+    $missing = RouteNotFound::for($request->method, $request->path);
+    $snapshot = $this->backup->named($name) ?? throw $missing;
+    $lock = $this->backup->downloading();
+    is_dir($snapshot->path) || throw $missing;
 
-      return $this->refused($this->words->get('backups.unpacked', ['reason' => $failure->getMessage()]));
-    }
-    $path = $this->box->path;
-
-    return Response::ranged($path, null, ['Content-Type' => 'application/zip',
-      'Content-Disposition' => 'attachment; filename="skemik-' . $snapshot->name . '.zip"'])
-      ->after(static function () use ($path): void { is_file($path) && unlink($path); });
+    return Response::box('skemik-' . $snapshot->name, $this->clock->wall(),
+      function (Zip $box) use ($snapshot, $lock): void {
+        $box->add($snapshot->name . '/holdings/media/', '');
+        $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($snapshot->path . '/holdings',
+          \FilesystemIterator::SKIP_DOTS));
+        foreach ($files as $file) {
+          $box->addFile($snapshot->name . substr($file->getPathname(), strlen($snapshot->path)),
+            $file->getPathname());
+        }
+        $box->close();
+        fclose($lock);
+      });
   }
 
   private function refused(string $notice): Response
@@ -149,52 +144,11 @@ final readonly class BackupController
     return Response::redirect('/settings/backups');
   }
 
-  /* Said with the hundred megabytes every screen warns of kept free, so a
-     download never makes the install unable to save. */
-  private function unfit(Snapshot $snapshot): ?string
-  {
-    $free = DataLayout::free($this->backup->folder());
-    if ($free === null || $free - DataLayout::FREE_BYTES >= $this->backup->size($snapshot)) {
-      return null;
-    }
-
-    return $this->words->get('backups.unfit', ['free' => (string) intdiv($free, 1_000_000)]);
-  }
-
-  /* Under the snapshot's own name, and `media/` written even empty, since a
-     restore wants the folder. PHP's time limit is lifted, since the box is
-     as large as its uploads, and so is a download given up, which would stop PHP
-     before the work that removes the box. */
-  private function pack(Snapshot $snapshot): void
-  {
-    function_exists('ignore_user_abort') && ignore_user_abort(true);
-    function_exists('set_time_limit') && set_time_limit(0);
-    $this->box->add($snapshot->name . '/holdings/media/', '');
-    $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($snapshot->path . '/holdings',
-      \FilesystemIterator::SKIP_DOTS));
-    foreach ($files as $file) {
-      $this->box->addFile($snapshot->name . substr($file->getPathname(), strlen($snapshot->path)),
-        $file->getPathname());
-    }
-    $this->box->close();
-  }
-
-  /* A run PHP stopped half-way left its box behind. */
-  private function sweep(): void
-  {
-    $stale = $this->clock->now()->getTimestamp() - self::STALE_SECONDS;
-    foreach (glob(dirname($this->box->path) . '/backup-*.zip') ?: [] as $left) {
-      if ((int) filemtime($left) < $stale) {
-        unlink($left);
-      }
-    }
-  }
-
   private function row(Snapshot $snapshot): SnapshotRow
   {
     $bytes = $this->backup->size($snapshot);
 
-    return new SnapshotRow($snapshot, $this->moments->time($snapshot->at), sprintf('%.1f', $bytes / 1_000_000),
-      $bytes >= self::LARGE_BYTES);
+    return new SnapshotRow($snapshot, $this->moments->time($snapshot->at),
+      $this->words->tenths($bytes / 1_000_000, 1), $bytes >= self::LARGE_BYTES);
   }
 }

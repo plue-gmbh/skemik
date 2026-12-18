@@ -9,6 +9,7 @@ use Auth\Authorizer;
 use Domain\Entity;
 use Domain\Exceptions\MalformedValue;
 use Domain\Locale;
+use Domain\Reason;
 use Domain\Status;
 use Feed\FeedRequest;
 use Feed\PublicFilter;
@@ -288,6 +289,6 @@ final readonly class QueryBar
     }
 
     return array_find($this->settings->locales(), fn (Locale $locale): bool => $locale->tag === $tag)
-      ?? throw MalformedValue::named('locale of this install', $tag);
+      ?? throw MalformedValue::because(Reason::UnheldLocale, ['tag' => $tag]);
   }
 }

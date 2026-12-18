@@ -73,14 +73,14 @@ final readonly class SvgGuard
     libxml_clear_errors();
     libxml_use_internal_errors($errors);
     if (!$loaded) {
-      return [$this->refuse('svg', 'the file is not well-formed XML')];
+      return [new Violation('svg', Reason::NotXml)];
     }
     if ($document->doctype?->internalSubset !== null) {
-      return [$this->refuse('svg', 'the file declares entities or attributes of its own')];
+      return [new Violation('svg', Reason::DeclaresOwn)];
     }
     $root = $document->documentElement;
     if ($root?->namespaceURI !== self::SVG || $root->localName !== 'svg') {
-      return [$this->refuse('svg', 'the file is not an SVG drawing')];
+      return [new Violation('svg', Reason::NotADrawing)];
     }
 
     $nodes = iterator_to_array((new \DOMXPath($document))->query('//node()'));
@@ -92,7 +92,7 @@ final readonly class SvgGuard
   private function checkNode(\DOMNode $node): array
   {
     if ($node instanceof \DOMProcessingInstruction) {
-      return [$this->refuse($node->nodeName, sprintf('<?%s?> can fetch', $node->nodeName))];
+      return [new Violation($node->nodeName, Reason::CanFetch, ['name' => $node->nodeName])];
     }
     /* An editor's own element is never rendered, and neither is anything on it. */
     if (!$node instanceof \DOMElement || $this->isEditorMetadata($node->namespaceURI)) {
@@ -110,14 +110,13 @@ final readonly class SvgGuard
   private function checkElement(\DOMElement $element): array
   {
     $name = $element->nodeName;
-    if ($element->namespaceURI !== self::SVG) {
-      return [$this->refuse($name, sprintf('<%s> is not part of a drawing', $name))];
-    }
-    if (!in_array($element->localName, explode(' ', self::ELEMENTS), true)) {
-      return [$this->refuse($name, sprintf('<%s> is not a drawing element', $name))];
+    if ($element->namespaceURI !== self::SVG
+      || !in_array($element->localName, explode(' ', self::ELEMENTS), true)) {
+      return [new Violation($name, Reason::NotDrawn, ['element' => $name])];
     }
     if ($element->localName === 'style' && $this->reachesOut($element->textContent)) {
-      return [$this->refuse($name, 'the stylesheet ' . $this->reach($element->textContent))];
+      return [new Violation($name, $this->embeds($element->textContent) ? Reason::StyleEmbeds
+        : Reason::StyleReachesOut)];
     }
 
     return [];
@@ -127,18 +126,20 @@ final readonly class SvgGuard
   private function checkAttribute(\DOMAttr $attribute, string $element): array
   {
     $name = $attribute->nodeName;
+    $values = ['name' => $name, 'element' => $element];
     if (str_starts_with(strtolower($attribute->localName), 'on')) {
-      return [$this->refuse($element, sprintf('%s on <%s> runs script', $name, $element))];
+      return [new Violation($element, Reason::RunsScript, $values)];
     }
     if (!$this->known($attribute)) {
-      return [$this->refuse($element, sprintf('%s on <%s> is not for drawing', $name, $element))];
+      return [new Violation($element, Reason::NotForDrawing, $values)];
     }
     if ($name === 'attributeName' && preg_match('/^(\w+:)?(href$|base$|on)/i', trim($attribute->value)) === 1) {
-      return [$this->refuse($element, sprintf('<%s> animates %s, which no rule reads', $element, $attribute->value))];
+      return [new Violation($element, Reason::Animates, ['name' => $attribute->value, 'element' => $element])];
     }
     $isLink = $attribute->localName === 'href' && !str_starts_with(ltrim($attribute->value), '#');
     if ($isLink || $this->reachesOut($attribute->value)) {
-      return [$this->refuse($element, sprintf('%s on <%s> %s', $name, $element, $this->reach($attribute->value)))];
+      return [new Violation($element, $this->embeds($attribute->value) ? Reason::Embeds : Reason::ReachesOut,
+        $values)];
     }
 
     return [];
@@ -164,10 +165,9 @@ final readonly class SvgGuard
 
   /* An embedded file is refused as one fetched is, and said apart: nothing
      leaves the document for it, but its bytes would be kept without being read. */
-  private function reach(string $value): string
+  private function embeds(string $value): bool
   {
-    return preg_match('/(^|url\(\s*+[\'"]?+)\s*+data:/i', $value) === 1
-      ? 'embeds a file, which this check does not read' : 'reaches outside the file';
+    return preg_match('/(^|url\(\s*+[\'"]?+)\s*+data:/i', $value) === 1;
   }
 
   /** @return list<string> */
@@ -185,10 +185,5 @@ final readonly class SvgGuard
     }
 
     return false;
-  }
-
-  private function refuse(string $where, string $reason): Violation
-  {
-    return Violation::stated($where, $reason);
   }
 }

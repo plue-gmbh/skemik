@@ -72,7 +72,7 @@ final readonly class RecordPage
       'pointing' => array_sum(array_map(fn (Pointer $pointer): int => $pointer->records(), $pointers)),
       'translations' => $this->dialog->translations($account, $collection, $entity),
       'asset' => $type->name === 'MediaObject', 'copies' => $type->copies(),
-      'limit' => Intake::size(Upload::limit()),
+      'limit' => $this->words->size(Upload::limit()),
       'neighbours' => $this->neighbours($account, $request, $collection, $entity),
       'writes' => array_any($columns, fn (Column $column): bool => $column->editable),
       'held' => $this->accounts->heldBy($entity->id), 'manages' => $account->can(Capability::ManageAccounts),

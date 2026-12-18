@@ -55,6 +55,6 @@ $ending = $library ? $uploads : $creates;
 <?php endif ?>
 <?= $template->render('partials/sheet-pages', ['words' => $words, 'page' => $page, 'perPage' => $perPage,
   'total' => $total, 'shown' => count($rows), 'parameters' => $parameters,
-  'all' => $narrowed ? $all : null]) ?>
+  'all' => $narrowed ? $all : null, 'exports' => $exports]) ?>
 <p id="sheet-hint" class="visually-hidden"><?= $template->escape($words->get('sheet.hint')) ?></p>
 <?= $template->render('partials/save-bar', ['data' => $data, 'spine' => $spine]) ?>

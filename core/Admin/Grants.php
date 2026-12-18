@@ -18,6 +18,7 @@ use Storage\Collection;
 use Storage\CollectionField;
 use Storage\CollectionStore;
 use Storage\EntityRepository;
+use Storage\Query;
 use Support\Words;
 
 /* The grants a collection's badges draw, each reviewed, and every rule in
@@ -57,7 +58,7 @@ final readonly class Grants
       $token = $live[$rule->tokenId] ?? null;
       if ($token !== null) {
         $anchor = in_array($rule->field, $carried, true) ? (string) $rule->field : '';
-        $reviews[$anchor][] = $this->review($account, $token, $rule, $live);
+        $reviews[$anchor][] = $this->review($token, $rule, $this->short($rule, $account), $live);
       }
     }
 
@@ -72,7 +73,7 @@ final readonly class Grants
     foreach ($this->grants->forCollection($collection->slug) as $rule) {
       $token = $live[$rule->tokenId] ?? null;
       if ($token !== null && $rule->subject?->value === $record->id->value) {
-        $reviews[] = $this->review($account, $token, $rule, $live);
+        $reviews[] = $this->review($token, $rule, $this->short($rule, $account, '_record'), $live);
       }
     }
 
@@ -140,7 +141,7 @@ final readonly class Grants
   /* A rule after its key's name and naming its collection, for where a key's rules on several stand together. */
   public function rule(Grant $rule, Account $account): string
   {
-    return implode(' · ', [$this->does($rule), ...$this->qualifiers($rule, $account)]);
+    return implode(' · ', [$this->does($rule, $account), ...$this->qualifiers($rule, $account)]);
   }
 
   /* An offer stands after its verb, so it names only what the verb reaches; a record's reaches the record alone. */
@@ -150,33 +151,48 @@ final readonly class Grants
       ['collection' => $collection->name, 'field' => $field === null ? '' : $this->fieldLabel($collection, $field)]);
   }
 
-  private function does(Grant $rule): string
+  private function does(Grant $rule, Account $account): string
   {
     $collection = $this->collections->bySlug($rule->collection);
-    $values = ['collection' => $collection?->name ?? $rule->collection->value,
-      'field' => $rule->field === null ? '' : $this->fieldLabel($collection, $rule->field)];
 
-    return $this->words->get('grant.may_' . $rule->capability->value . ($rule->field === null ? '' : '_field'),
-      $values);
+    return $this->words->get('grant.may_' . $this->verb($rule),
+      ['collection' => $collection?->name ?? $rule->collection->value, ...$this->named($rule, $account)]);
   }
 
-  /* A rule where its collection is named already. */
-  private function short(Grant $rule, Account $account): string
+  /* A rule where its collection is named already, `_record` on the screen of the record it is bound to. */
+  private function short(Grant $rule, Account $account, string $whole = '_subject'): string
   {
-    $field = $rule->field === null ? ''
-      : $this->fieldLabel($this->collections->bySlug($rule->collection), $rule->field);
-    $key = 'grant.does_' . $rule->capability->value . ($rule->field === null ? '' : '_field');
+    $does = $this->words->get('grant.does_' . $this->verb($rule, $whole), $this->named($rule, $account));
 
-    return implode(', ', [$this->words->get($key, ['field' => $field]), ...$this->qualifiers($rule, $account)]);
+    return implode(', ', [$does, ...$this->qualifiers($rule, $account)]);
+  }
+
+  /* A rule bound to one whole record names it in the sentence; one on a field of it names it after, as a
+     qualifier, so a field and a record never need a sentence of their own. */
+  private function verb(Grant $rule, string $whole = '_subject'): string
+  {
+    return $rule->capability->value . match (true) {
+      $rule->field !== null => '_field',
+      $rule->subject !== null => $whole,
+      default => '',
+    };
+  }
+
+  /** @return array{field: string, subject: string} */
+  private function named(Grant $rule, Account $account): array
+  {
+    return ['field' => $rule->field === null ? ''
+      : $this->fieldLabel($this->collections->bySlug($rule->collection), $rule->field),
+      'subject' => $rule->subject === null ? '' : $this->subject($account, $rule->subject)];
   }
 
   /** @param array<string, Token> $live */
-  private function review(Account $account, Token $token, Grant $rule, array $live): GrantReview
+  private function review(Token $token, Grant $rule, string $does, array $live): GrantReview
   {
     $newer = array_find($live, fn (Token $other): bool => $this->keys->alike($other->label, $token->label)
       && strcmp($other->id, $token->id) > 0);
 
-    return new GrantReview($token, $rule, $this->short($rule, $account),
+    return new GrantReview($token, $rule, $does,
       [$this->facts->issued($token), $this->facts->expiry($token), ...$this->facts->uses($token)],
       count($this->grants->forToken($token)) === 1,
       $newer === null ? null : $this->facts->replaced($token, $newer), $this->stale($rule));
@@ -212,11 +228,11 @@ final readonly class Grants
       : implode(', ', $names);
   }
 
-  /** @return list<string> what narrows a rule: reading past the published, or one subject */
+  /** @return list<string> what narrows a rule: reading past the published, or one subject of a field's rule */
   private function qualifiers(Grant $rule, Account $account): array
   {
     return array_values(array_filter([$rule->unpublished ? $this->words->get('grant.unpublished') : '',
-      $rule->subject === null ? '' : $this->words->get('grant.subject',
+      $rule->subject === null || $rule->field === null ? '' : $this->words->get('grant.subject',
         ['subject' => $this->subject($account, $rule->subject)])]));
   }
 
@@ -247,7 +263,14 @@ final readonly class Grants
     if ($record === null || $record->deletedAt !== null || !$this->rows->readable($account, $record)) {
       return $this->words->get('cell.gone');
     }
+    $type = $this->profile->byType($record->type);
+    $label = $this->label->of($record, $type);
+    /* Two courses of one name are told apart by their addresses, as a spreadsheet's cell is. Only what the
+       reader reads counts, or the address would tell of a record they cannot see. */
+    $called = $this->entities->list(new Query($type->name, [$type->namedBy() => [$label]], locale: $record->locale,
+      perPage: Query::MAX_PER_PAGE));
+    $alike = count(array_filter($called, fn (Entity $one): bool => $this->rows->readable($account, $one)));
 
-    return $this->label->of($record, $this->profile->byType($record->type));
+    return $alike > 1 ? $label . ' (' . $record->slug->value . ')' : $label;
   }
 }

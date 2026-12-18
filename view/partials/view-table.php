@@ -11,7 +11,7 @@ declare(strict_types=1);
    by a `POST` when saved, so a record the type would refuse is corrected before it
    exists rather than after.
    Handed `$rows`, `$columns`, `$collection`, `$items`, `$badges`, `$firstLocale`, `$creates`, `$add`, `$total`,
-   `$narrowed`, `$all`, `$page`, `$perPage`, `$parameters`, `$data`, `$spine` and `$words`. */
+   `$narrowed`, `$all`, `$page`, `$perPage`, `$parameters`, `$exports`, `$data`, `$spine` and `$words`. */
 
 if (!isset($template)) {
   return;
@@ -63,7 +63,7 @@ $joins = fn (int $index): bool => $columns[$index]->field->valueObjectOf !== nul
 <?php endif ?>
   <?= $template->render('partials/sheet-pages', ['words' => $words, 'page' => $page, 'perPage' => $perPage,
     'total' => $total, 'shown' => count($rows), 'parameters' => $parameters,
-    'all' => $narrowed ? $all : null]) ?>
+    'all' => $narrowed ? $all : null, 'exports' => $exports]) ?>
 </div>
 <p id="sheet-hint" class="visually-hidden"><?= $template->escape($words->get('sheet.hint')) ?></p>
 <?= $template->render('partials/save-bar', ['data' => $data, 'spine' => $spine]) ?>

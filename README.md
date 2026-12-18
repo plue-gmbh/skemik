@@ -1,6 +1,6 @@
 # Skemik
 
-![Version 1.2.2](https://img.shields.io/badge/version-1.2.2-1f6feb)
+![Version 1.2.3](https://img.shields.io/badge/version-1.2.3-1f6feb)
 ![Licence BUSL-1.1](https://img.shields.io/badge/licence-BUSL--1.1-6e7781)
 ![PHP 8.5 or newer](https://img.shields.io/badge/PHP-8.5%2B-777bb4)
 
@@ -10,7 +10,7 @@ before you start. There is no empty tool to design first and no column called
 `Date2`. What an organisation keeps is stored once. Everything that works with
 it reads it there and writes it back there, at one address.
 
-![Skemik's admin](https://releases.skemik.org/screenshot.jpg?1.2.0)
+![Skemik's admin](https://releases.skemik.org/screenshot.jpg?1.2.3)
 
 The demo install's events, read with no key:
 
@@ -21,7 +21,7 @@ curl https://demo.skemik.org/feed/en-GB/events
 Get the [newest release](https://github.com/plue-gmbh/skemik/releases):
 
 ```sh
-wget https://releases.skemik.org/skemik-1.2.2.zip
+wget https://releases.skemik.org/skemik-1.2.3.zip
 ```
 
 Copy its folder's contents into your domain root and open `/install`.
@@ -523,15 +523,15 @@ never a failure.
 An editor writes, publishes, and adds or takes out the fields of what it
 writes. A viewer reads. Only an owner issues keys, manages accounts, purges the
 trash, reads the log, updates and backs up. Every role takes a dump of what it
-reads. An account may be narrowed to the types it writes and the types it reads
-internally. A read scope cannot reach below the public. For a type outside the
-scope the account sees what a stranger sees, through the same filter the feed
-uses and never a second one, counts and findings included. Reading everything
-is the recommendation. A half-visible graph is a broken graph, and the usual
-need is that the person who keeps the calendar does not edit the membership
-file, not that they cannot see it. Rights per field or per record are for
-machines, not sliced between colleagues. Two departments sharing one type are
-two installs.
+reads, and any list of it. An account may be narrowed to the types it writes
+and the types it reads internally. A read scope cannot reach below the public.
+For a type outside the scope the account sees what a stranger sees, through the
+same filter the feed uses and never a second one, counts and findings included.
+Reading everything is the recommendation. A half-visible graph is a broken
+graph, and the usual need is that the person who keeps the calendar does not
+edit the membership file, not that they cannot see it. Rights per field or per
+record are for machines, not sliced between colleagues. Two departments sharing
+one type are two installs.
 
 **An account is held by a person and is not one.** A colleague is an ordinary
 `Person` record. The account beside it holds what this install knows of its
@@ -1187,7 +1187,7 @@ configure the next install alike. Second, `manifest.jsonld` at the root names
 JSON-LD as the authoritative format, since CSV drops edge qualifiers and HTML
 is a rendering. It carries what the documents cannot: slug, locale, status,
 type and version per record, and who took the dump under which scope. Third,
-every link inside the box is the file beside it, `../organizations/acme.html`,
+every link inside the package is the file beside it, `../organizations/acme.html`,
 so the folder opens in a browser with no server and nothing installed. The
 JSON-LD files are byte for byte what the address serves, a listing's page under
 the `?per_page=200` it names. What answers on every locale is a file in each
@@ -1195,7 +1195,24 @@ locale's tree.
 
 A dump is not a backup. It restores nothing, and posted back it gives equal
 content without its history. Each dump is a line of the owner's log: who took
-it, how much and under which types.
+it, how much and under which types. The package leaves as it is written, so one
+of any size starts at once and takes no room in the data folder. One cut short
+on the way does not open.
+
+### A collection's download
+
+A download is taken from under the list in the admin, beside the count of its
+records, by any account that reads it. What leaves is every record the count
+names, all of the collection or what the screen narrows it to, and never one
+page. The package holds one table with a row per record, `people.csv`, and
+beside it a file per record as the record's address serves it to that account:
+`html/de-DE/`, `md/` and `jsonld/` alike. The table is the collection's own
+`.csv`, spelt as the colleague's spreadsheet program opens it. On an English
+screen that is the address's spelling. On every other, semicolons part the cells.
+A decimal is written as the screen's language writes it, 2,9 in German and 2.9
+in Swiss German. A link in a file leads to the install, since the record it names
+is seldom in the package. The uploads themselves leave with the dump and not with
+a download. Each download taken is a line of the owner's log, as a dump is.
 
 ## Writing through the feed
 
@@ -1300,7 +1317,10 @@ way, from its `orderNumber`, `identifier` and `reservationId`.
   register entry is a row of `identifier`, a `name` and a `value` each. So a
   page prints *Handelsregister* above *HRB 784950* and never the field's word,
   and `?identifier=` and `?q=` find the value. A bare string is refused. An
-  invoice's `identifier` stays its number, one string.
+  invoice's `identifier` stays its number, one string. An opening-hours row
+  needs its `dayOfWeek`. A special-hours row needs its `validFrom` and may leave
+  the day out. It then holds on every day from `validFrom` to `validThrough`,
+  so a closure over two weeks is one row.
 
 - **An order arriving twice is one order.** A `POST` repeating an order number
   under the same `seller` answers that order as held and writes nothing, `200`

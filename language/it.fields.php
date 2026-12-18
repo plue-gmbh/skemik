@@ -333,7 +333,7 @@ return [
   'order_number' => 'Numero d’ordine',
   'order_status' => 'Stato',
   'order_date' => 'Data dell’ordine',
-  'payment_due_date' => 'Pagamento dovuto',
+  'payment_due_date' => 'Scadenza del pagamento',
   'Invoice.payment_due_date' => 'Scadenza',
   'confirmation_number' => 'Numero di conferma',
   'Invoice.identifier' => 'Numero di fattura',

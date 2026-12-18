@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Update;
 
+use Support\Cause;
 use Support\Clock;
+use Support\Fault;
 use Support\Json;
 use Support\JsonFailed;
 
@@ -27,6 +29,7 @@ final readonly class Backup
   private const NAME = '/^(\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2})Z-(daily|manual|restore|update)$/';
   private const REPORT = 'daily.json';
   private const LOCK = 'daily.lock';
+  private const DOWNLOADS = 'download.lock';
   private const STALE_SECONDS = 3600;
 
   public function __construct(
@@ -52,14 +55,14 @@ final readonly class Backup
     $part = $this->folder() . '/' . $name . '.part';
     $folder = $this->folder() . '/' . $name;
     /* Outside the cleanup below, so a take racing this one for the second leaves the other's folder alone. */
-    mkdir($part, 0700, true)
-      || throw SnapshotFailed::writing($name, new \RuntimeException('could not make ' . $part));
+    mkdir($part, 0700, true) || throw SnapshotFailed::because(Fault::Unwritten, $part);
     try {
       $this->copy($part . '/holdings');
-      rename($part, $folder) || throw new \RuntimeException('could not rename ' . $part);
+      rename($part, $folder) || throw SnapshotFailed::because(Fault::Unwritten, $folder);
     } catch (\Throwable $failure) {
       $this->remove($part);
-      throw SnapshotFailed::writing($name, $failure);
+      throw $failure instanceof SnapshotFailed ? $failure
+        : SnapshotFailed::because(Fault::Reported, $failure->getMessage());
     }
     $this->thin(new Ladder());
 
@@ -93,11 +96,31 @@ final readonly class Backup
     return $bytes;
   }
 
+  /* Not while a snapshot is downloaded, since its box would be cut short: the next snapshot thins instead. */
   public function thin(Ladder $ladder): void
   {
+    $lock = fopen($this->folder() . '/' . self::DOWNLOADS, 'c');
+    if ($lock !== false && !flock($lock, LOCK_EX | LOCK_NB)) {
+      fclose($lock);
+
+      return;
+    }
     foreach ($ladder->passed($this->list(), $this->clock->zone) as $snapshot) {
       $this->remove($snapshot->path);
     }
+    $lock === false || fclose($lock);
+  }
+
+  /** Held by every download at once until its box has left. A thinning that held it first may have removed
+      the snapshot asked for, so it is asked again once this is held.
+      @return resource */
+  public function downloading()
+  {
+    $lock = fopen($this->folder() . '/' . self::DOWNLOADS, 'c')
+      ?: throw SnapshotFailed::because(Fault::Unwritten, $this->folder() . '/' . self::DOWNLOADS);
+    flock($lock, LOCK_SH);
+
+    return $lock;
   }
 
   /* One that cannot be read is none, so the day's run writes a whole one again: it is read while every answer
@@ -112,7 +135,8 @@ final readonly class Backup
     }
 
     return is_string($read['day'] ?? null) ? new DailyReport($read['day'],
-      is_string($read['failed'] ?? null) ? $read['failed'] : null, ($read['shrunk'] ?? false) === true) : null;
+      is_string($read['failed'] ?? null) ? Cause::read($read['failed']) : null, ($read['shrunk'] ?? false) === true)
+      : null;
   }
 
   public function record(DailyReport $report): void
@@ -120,9 +144,9 @@ final readonly class Backup
     is_dir($this->folder()) || mkdir($this->folder(), 0700);
     try {
       $this->json->writeFile($this->folder() . '/' . self::REPORT, ['day' => $report->day,
-        'failed' => $report->failed, 'shrunk' => $report->shrunk]);
-    } catch (JsonFailed $failure) {
-      throw SnapshotFailed::writing(self::REPORT, $failure);
+        'failed' => $report->failed?->said(), 'shrunk' => $report->shrunk]);
+    } catch (JsonFailed) {
+      throw SnapshotFailed::because(Fault::Unwritten, $this->folder() . '/' . self::REPORT);
     }
   }
 
@@ -149,7 +173,7 @@ final readonly class Backup
      a copy that costs nothing. An install without an upload yet has no tree. */
   public function linkTree(string $from, string $to): void
   {
-    mkdir($to, 0700, true) || throw new \RuntimeException('could not make ' . $to);
+    mkdir($to, 0700, true) || throw SnapshotFailed::because(Fault::Unwritten, $to);
     foreach (is_dir($from) ? scandir($from) ?: [] : [] as $name) {
       $source = $from . '/' . $name;
       $target = $to . '/' . $name;
@@ -159,7 +183,7 @@ final readonly class Backup
       if (is_dir($source)) {
         $this->linkTree($source, $target);
       } elseif (!$this->linked($source, $target) && !copy($source, $target)) {
-        throw new \RuntimeException('could not copy ' . $source);
+        throw SnapshotFailed::because(Fault::Unwritten, $target);
       }
     }
   }

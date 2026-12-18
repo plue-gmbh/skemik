@@ -107,7 +107,7 @@ final readonly class Request
       throw BodyTooLarge::past(self::bodyLimit());
     }
 
-    return self::readable($body) ? $body : throw UnreadableText::in('the body');
+    return self::readable($body) ? $body : throw UnreadableText::in(RequestPart::Body);
   }
 
   /** The form a `PATCH` carries in its body, which PHP reads into `$_POST` for a `POST` alone. It is asked once
@@ -120,7 +120,7 @@ final readonly class Request
     $form = self::strings($parsed);
 
     return self::readable(implode("\n", [...array_keys($form), ...$form])) ? $form
-      : throw UnreadableText::in('the form');
+      : throw UnreadableText::in(RequestPart::Form);
   }
 
   /* `HEAD` is a `GET` whose body the server drops, so it reads as one. */
@@ -177,12 +177,12 @@ final readonly class Request
      can be stored or shown is asked: a file's bytes are not text and its name is.
      A NUL is refused because PHP 8.6 throws where a query string or a file's path
      holds one, and no text needs it. */
-  public function unreadable(): ?string
+  public function unreadable(): ?RequestPart
   {
-    $parts = ['the address' => [$this->path, ...array_keys($this->query), ...$this->query],
-      'the form' => [...array_keys($this->form), ...$this->form],
-      'the file name' => [$this->upload->name ?? '']];
-    foreach ($parts as $part => $texts) {
+    $parts = [[RequestPart::Address, [$this->path, ...array_keys($this->query), ...$this->query]],
+      [RequestPart::Form, [...array_keys($this->form), ...$this->form]],
+      [RequestPart::FileName, [$this->upload->name ?? '']]];
+    foreach ($parts as [$part, $texts]) {
       if (!self::readable(implode("\n", $texts))) {
         return $part;
       }

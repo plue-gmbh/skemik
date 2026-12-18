@@ -4,16 +4,17 @@ declare(strict_types=1);
 
 namespace Domain;
 
-/* Why a record does not fit, closed, so a screen words it in the colleague's
+/* Why a record or a key does not fit, closed, so a screen words it in the colleague's
    language and nothing matches a reason by its text. The value is the feed's
    English, its names filled from the violation's values (`Violation::said`),
    so a key's script reads what it always read. What only a developer or a
    key's script reads, the profile against the vocabulary, a payload's shape,
    an exception's message, is `Stated` and stays as it was said, as does a
    sentence its screen already worded (`Admin\SpineEdits`). Those from `NoRecordAt`
-   to `NotItsLanguage` are a write's refusals a spreadsheet's screen says too, and
-   those from `NotUtf8` to `CalledAlike` a spreadsheet's own (`Ingest\Table`),
-   which only a screen says. */
+   to `NotItsLanguage` are a write's refusals a spreadsheet's screen says too. Only a screen says these:
+   those from `NotUtf8` to `CalledAlike`, a spreadsheet's (`Ingest\Table`), the three of a key's issue
+   (`Auth\Token`), those from `NotXml` to `StyleEmbeds`, an upload's (`SvgGuard`), and the two after those,
+   a field or a language a page still names after another tab took it out. */
 enum Reason: string
 {
   case Required = 'required';
@@ -76,6 +77,23 @@ enum Reason: string
   case TooMany = 'more than {most} records in one table';
   case NotCalled = 'the name of no record this field takes: {name}';
   case CalledAlike = 'the name of several records, which their addresses tell apart: {name}';
+  case Nameless = 'a key needs a name';
+  case ExpiryPast = 'a key expires after its issue';
+  case ExpiryTooLate = 'a key expires within two years of its issue';
+  case NotXml = 'the file is not well-formed XML';
+  case DeclaresOwn = 'the file declares entities or attributes of its own';
+  case NotADrawing = 'the file is not an SVG drawing';
+  case CanFetch = '<?{name}?> can fetch';
+  case NotDrawn = '<{element}> is not a drawing element';
+  case RunsScript = '{name} on <{element}> runs script';
+  case NotForDrawing = '{name} on <{element}> is not for drawing';
+  case Animates = '<{element}> animates {name}, which no rule reads';
+  case ReachesOut = '{name} on <{element}> reaches outside the file';
+  case Embeds = '{name} on <{element}> embeds a file, which this check does not read';
+  case StyleReachesOut = 'the stylesheet reaches outside the file';
+  case StyleEmbeds = 'the stylesheet embeds a file, which this check does not read';
+  case Unwritten = 'not a field a person writes in {collection}: {key}';
+  case UnheldLocale = 'not a locale of this install: {tag}';
   case Stated = '{sentence}';
 
   /* The words' key under `violation.`, `NotDialled` as `not_dialled`. */

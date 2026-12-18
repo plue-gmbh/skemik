@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Update;
 
+use Support\Fault;
+
 /* What the release server says, read and nothing else: one version, the newest,
    so a fix on an older line is never offered and the comparison stays
    `version_compare` on the machine; whether it is a security release; the day it
@@ -32,12 +34,12 @@ final readonly class Manifest
   {
     foreach (['version', 'archive', 'signature'] as $key) {
       if (!is_string($decoded[$key] ?? null) || $decoded[$key] === '') {
-        throw UpdateRefused::manifest('names no ' . $key);
+        throw UpdateRefused::because(Fault::Manifest, $key);
       }
     }
     $notBefore = $decoded['not_before'] ?? null;
     if ($notBefore !== null && (!is_string($notBefore) || preg_match('/^\d{4}-\d{2}-\d{2}$/', $notBefore) !== 1)) {
-      throw UpdateRefused::manifest('names no day under not_before');
+      throw UpdateRefused::because(Fault::Manifest, 'not_before');
     }
 
     return new self(self::numbered((string) $decoded['version']), (bool) ($decoded['security'] ?? false), $notBefore,
@@ -49,7 +51,7 @@ final readonly class Manifest
   private static function numbered(string $version): string
   {
     if (preg_match(self::VERSION, $version) !== 1) {
-      throw UpdateRefused::manifest('names no version');
+      throw UpdateRefused::because(Fault::Manifest, 'version');
     }
 
     return $version;
@@ -60,7 +62,7 @@ final readonly class Manifest
   private static function onServer(string $url, string $key, string $address): string
   {
     if (self::origin($url) !== self::origin($address)) {
-      throw UpdateRefused::manifest('names its ' . $key . ' on another server');
+      throw UpdateRefused::because(Fault::Manifest, $key);
     }
 
     return $url;

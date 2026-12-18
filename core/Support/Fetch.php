@@ -53,27 +53,27 @@ final readonly class Fetch
     $status = $this->read($url, $head)->status;
     if ($status !== 200) {
       fclose($socket);
-      throw FetchFailed::of($url, 'answered ' . $status);
+      throw FetchFailed::because(Fault::Answered, sprintf('%d (%s)', $status, $url));
     }
-    $file = fopen($path, 'w') ?: throw FetchFailed::of($url, 'could not be saved to ' . $path);
+    $file = fopen($path, 'w') ?: throw FetchFailed::because(Fault::Unwritten, $path);
     $copied = (int) stream_copy_to_stream($socket, $file, $limit + 1);
     fclose($file);
     fclose($socket);
     $incomplete = $this->incomplete($head, $copied, $limit);
     if ($incomplete !== null) {
       unlink($path);
-      throw FetchFailed::of($url, $incomplete);
+      throw new FetchFailed($incomplete);
     }
   }
 
   /* Why a body of this length is not the whole file, or null where it is. */
-  private function incomplete(string $head, int $copied, int $limit): ?string
+  private function incomplete(string $head, int $copied, int $limit): ?Cause
   {
     $said = preg_match('/^Content-Length:\s*(\d+)\s*$/mi', $head, $length) === 1 ? (int) $length[1] : null;
 
     return match (true) {
-      $copied > $limit => 'is past the ' . $limit . ' bytes a download may take',
-      $said !== null && $copied !== $said => 'broke off after ' . $copied . ' of ' . $said . ' bytes',
+      $copied > $limit => new Cause(Fault::TooLarge, (string) $limit),
+      $said !== null && $copied !== $said => new Cause(Fault::BrokeOff, $copied . '/' . $said),
       default => null,
     };
   }
@@ -83,7 +83,7 @@ final readonly class Fetch
   {
     $parts = parse_url($url);
     if (!is_array($parts) || !isset($parts['host']) || !in_array($parts['scheme'] ?? '', ['http', 'https'], true)) {
-      throw FetchFailed::of($url, 'not an address');
+      throw FetchFailed::because(Fault::Unreached, $url);
     }
     $https = $parts['scheme'] === 'https';
     $port = $parts['port'] ?? ($https ? 443 : 80);
@@ -99,10 +99,10 @@ final readonly class Fetch
   /** @return resource */
   private function open(string $target, string $host)
   {
-    $socket = stream_socket_client($target, $number, $reason, self::TIMEOUT_SECONDS, STREAM_CLIENT_CONNECT,
+    $socket = @stream_socket_client($target, $number, $reason, self::TIMEOUT_SECONDS, STREAM_CLIENT_CONNECT,
       stream_context_create(['ssl' => ['peer_name' => $host]]));
     if ($socket === false) {
-      throw FetchFailed::of($target, $reason);
+      throw FetchFailed::because(Fault::Unreached, $target . ($reason === '' ? '' : ' (' . $reason . ')'));
     }
     stream_set_timeout($socket, self::TIMEOUT_SECONDS);
 
@@ -112,7 +112,7 @@ final readonly class Fetch
   private function read(string $url, string $answer): Fetched
   {
     if (preg_match('#^HTTP/\d(?:\.\d)? (\d{3})#', $answer, $status) !== 1) {
-      throw FetchFailed::of($url, 'no HTTP answer within ' . self::TIMEOUT_SECONDS . ' seconds');
+      throw FetchFailed::because(Fault::Silent, $url);
     }
     $head = strpos($answer, "\r\n\r\n");
 

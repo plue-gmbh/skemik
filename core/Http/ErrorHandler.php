@@ -16,6 +16,7 @@ use Domain\Exceptions\SlugTaken;
 use Domain\Exceptions\StaleWrite;
 use Domain\Exceptions\TargetRequired;
 use Domain\Exceptions\ValueTaken;
+use Domain\Violation;
 use Support\Json;
 use Support\Template;
 use Support\UnreadableTime;
@@ -24,12 +25,12 @@ use Support\Words;
 /* Domain exceptions as status codes, in one place, for three audiences: a feed
    caller gets the status and one sentence naming the field where there is one, a
    person the boot failure's page in their chrome language, the admin's islands
-   that page's sentence where a refusal has one, and `Logger` everything; nobody
-   sees a stack trace. The incident id is the point of the
-   split: six characters on the page and in the log, so *there's an error* is one
-   `grep` rather than a reproduction, the support call the hosting margin is made
-   of. A logged-out person asking for a page is sent to the login, the next step
-   either way. Only a `500` is logged, since a `404` is a visitor's typo. */
+   that page's sentence, and `Logger` everything; nobody sees a stack trace. The
+   incident id is the point of the split: six characters on the page and in the
+   log, so *there's an error* is one `grep` rather than a reproduction, the
+   support call the hosting margin is made of. A logged-out person asking for a
+   page is sent to the login, the next step either way. Only a `500` is logged,
+   since a `404` is a visitor's typo. */
 final readonly class ErrorHandler
 {
   public function __construct(private Logger $logger, private Template $template, private Words $words) {}
@@ -57,11 +58,7 @@ final readonly class ErrorHandler
     if ($machine) {
       /* The admin's islands ask in JSON too, for a colleague who reads the sentence; a key's
          script reads the message it always got. */
-      $detail = match (true) {
-        $status >= 500 => $sentence,
-        $feed => $failure->getMessage(),
-        default => $this->named($failure) ?? $failure->getMessage(),
-      };
+      $detail = $feed && $status < 500 ? $failure->getMessage() : $sentence;
 
       return Response::json((new Json())->encode(['error' => $detail, 'incident' => $incident]), $status);
     }
@@ -99,7 +96,7 @@ final readonly class ErrorHandler
   {
     return $this->named($failure) ?? match ($status) {
       404 => $this->words->get('failure.not_found'),
-      401, 403 => $this->words->get('failure.refused'),
+      403 => $this->words->get('failure.refused'),
       500 => $this->words->get('failure.incident', ['incident' => (string) $incident]),
       default => $this->words->get('failure.request'),
     };
@@ -116,6 +113,12 @@ final readonly class ErrorHandler
   {
     return match (true) {
       $failure instanceof CsrfRefused => $this->words->get('failure.reload'),
+      $failure instanceof NotAuthenticated => $this->words->get('failure.logged_out'),
+      $failure instanceof NotPermitted && $failure->type !== null => $this->words->get('failure.refused_type',
+        ['type' => $this->words->get('type_one.' . $failure->type)]),
+      $failure instanceof UnreadableText => $this->words->get('failure.unreadable.' . $failure->part->value),
+      $failure instanceof BodyTooLarge => $this->words->get('failure.too_large',
+        ['limit' => $this->words->size($failure->limit)]),
       $failure instanceof UnreadableTime => $failure->zone === null
         ? $this->words->get('failure.time', ['value' => $failure->value])
         : $this->words->get('failure.time_skipped', ['value' => $failure->value, 'zone' => $failure->zone]),
@@ -128,6 +131,8 @@ final readonly class ErrorHandler
       $failure instanceof TargetRequired => $this->words->get('purge.required',
         ['record' => $failure->record, 'records' => implode(', ', $failure->records)]),
       $failure instanceof ValueTaken => Reasons::worded($this->words, $failure->violation),
+      $failure instanceof MalformedValue && $failure->reason !== null
+        => Reasons::worded($this->words, new Violation('', $failure->reason, $failure->values)),
       $failure instanceof AskedTooMuch => $failure->filter === null
         ? $this->words->get('failure.search_words', ['limit' => (string) $failure->limit])
         : $this->words->get('failure.filter_values', ['filter' => $failure->filter,

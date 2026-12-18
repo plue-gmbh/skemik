@@ -4,49 +4,72 @@ declare(strict_types=1);
 
 namespace Support;
 
-/* A zip archive written entry by entry, stored and never compressed: a dump is
-   photographs and video, which deflate would only warm the server for, and the
-   format's few records are less than an extension *Requirements* would have to
-   name. Opened on the first entry, so a box nobody writes to is no file, and a
-   file is streamed once, its checksum taken as it passes and patched into the
-   header behind it. The ZIP64 fields are written only where a count or a size
-   overflows the original ones, so a small box opens in every reader there is.
-   Not readonly: a writer holds its handle and the entries its directory lists. */
+/* A zip archive written entry by entry into a stream, an answer's as it is sent, so a box of any size starts
+   leaving at once and takes no room where the data lies. Stored and never compressed: a dump is photographs
+   and video, which deflate would only warm the server for, and the format's few records are less than an
+   extension *Requirements* would have to name. Nothing written is gone back to, so a file is read twice, for
+   its checksum and for its bytes, and the directory, which grows with every entry, waits in a temporary
+   stream PHP moves to disk. The ZIP64 fields are written only where a count or a size overflows the original
+   ones, so a small box opens in every reader there is. Not readonly: a writer counts what it has written. */
 final class Zip
 {
   private const LIMIT = 0xFFFFFFFF;
   private const CHUNK = 1 << 20;
-  /** @var ?resource */
-  private $handle = null;
-  /** @var list<array{string, int, int, int}> name, size, checksum, offset */
-  private array $entries = [];
+  private int $offset = 0;
+  private int $count = 0;
+  /** @var resource */
+  private $out;
+  /** @var resource */
+  private $directory;
 
-  public function __construct(public readonly string $path, private readonly \DateTimeImmutable $at) {}
+  /** @param resource $out */
+  public function __construct($out, private readonly \DateTimeImmutable $at)
+  {
+    $this->out = $out;
+    $this->directory = self::held();
+  }
+
+  /** What grows with the records of a box, held past PHP's memory until it is an entry.
+      @return resource */
+  public static function held()
+  {
+    return fopen('php://temp', 'w+b') ?: throw ZipFailed::because(Fault::Unwritten, 'php://temp');
+  }
+
+  /** Past two megabytes such a stream is a file, and a temporary folder that is full or gone takes
+      less than it is handed, with a warning and no error.
+      @param resource $held */
+  public static function hold($held, string $bytes): void
+  {
+    fwrite($held, $bytes) === strlen($bytes) || throw ZipFailed::because(Fault::Unwritten, 'php://temp');
+  }
 
   public function add(string $name, string $body): void
   {
-    $this->entry($name, strlen($body), function () use ($body): int {
-      $this->write($body);
-
-      return (int) hexdec(hash('crc32b', $body));
-    });
+    $this->entry($name, strlen($body), (int) hexdec(hash('crc32b', $body)));
+    $this->write($body);
   }
 
   public function addFile(string $name, string $file): void
   {
-    $this->entry($name, (int) filesize($file), function () use ($file): int {
-      $in = fopen($file, 'rb') ?: throw ZipFailed::reading($file);
-      $sum = hash_init('crc32b');
-      while (!feof($in)) {
-        $chunk = fread($in, self::CHUNK);
-        $chunk === false && throw ZipFailed::reading($file);
-        hash_update($sum, $chunk);
-        $this->write($chunk);
-      }
-      fclose($in);
+    $in = fopen($file, 'rb') ?: throw ZipFailed::because(Fault::Unread, $file);
+    $this->addStream($name, $in);
+    fclose($in);
+  }
 
-      return (int) hexdec(hash_final($sum));
-    });
+  /** @param resource $in read from its start */
+  public function addStream(string $name, $in): void
+  {
+    rewind($in);
+    $sum = hash_init('crc32b');
+    $size = hash_update_stream($sum, $in);
+    $this->entry($name, $size, (int) hexdec(hash_final($sum)));
+    rewind($in);
+    for ($left = $size; $left > 0; $left -= strlen($chunk)) {
+      $chunk = (string) fread($in, min($left, self::CHUNK));
+      $chunk === '' && throw ZipFailed::because(Fault::Unread, $name);
+      $this->write($chunk);
+    }
   }
 
   /* What an entry takes in the box: its bytes and the name in its two headers. A ZIP64 extra past 4 GB is a few
@@ -58,38 +81,24 @@ final class Zip
 
   public function close(): void
   {
-    if ($this->handle === null) {
-      return;
+    $start = $this->offset;
+    rewind($this->directory);
+    while (($chunk = (string) fread($this->directory, self::CHUNK)) !== '') {
+      $this->write($chunk);
     }
-    $start = $this->offset();
-    foreach ($this->entries as [$name, $size, $sum, $offset]) {
-      $this->write($this->listed($name, $size, $sum, $offset));
-    }
-    $this->write($this->end($start, $this->offset() - $start));
-    fclose($this->handle);
-    $this->handle = null;
+    fclose($this->directory);
+    $this->write($this->end($start, $this->offset - $start));
   }
 
-  public function discard(): void
+  private function entry(string $name, int $size, int $sum): void
   {
-    $this->handle === null || fclose($this->handle);
-    $this->handle = null;
-    is_file($this->path) && unlink($this->path);
-  }
-
-  /** @param \Closure(): int $body writes the bytes and answers their checksum */
-  private function entry(string $name, int $size, \Closure $body): void
-  {
-    $offset = $this->offset();
+    $listed = $this->listed($name, $size, $sum, $this->offset);
+    self::hold($this->directory, $listed);
+    $this->count++;
     $wide = $size >= self::LIMIT;
     $extra = $wide ? pack('vvPP', 1, 16, $size, $size) : '';
-    $this->write(pack('VvvvvvVVVvv', 0x04034b50, $wide ? 45 : 20, 0x0800, 0, $this->time(), $this->date(), 0,
+    $this->write(pack('VvvvvvVVVvv', 0x04034b50, $wide ? 45 : 20, 0x0800, 0, $this->time(), $this->date(), $sum,
       min($size, self::LIMIT), min($size, self::LIMIT), strlen($name), strlen($extra)) . $name . $extra);
-    $sum = $body();
-    fseek($this->handle(), $offset + 14);
-    $this->write(pack('V', $sum));
-    fseek($this->handle(), 0, SEEK_END);
-    $this->entries[] = [$name, $size, $sum, $offset];
   }
 
   /* One record of the central directory, the ZIP64 extra naming only the fields it stands in for. */
@@ -105,7 +114,7 @@ final class Zip
 
   private function end(int $start, int $size): string
   {
-    $count = count($this->entries);
+    $count = $this->count;
     $plain = pack('VvvvvVVv', 0x06054b50, 0, 0, min($count, 0xFFFF), min($count, 0xFFFF),
       min($size, self::LIMIT), min($start, self::LIMIT), 0);
     if ($count < 0xFFFF && $size < self::LIMIT && $start < self::LIMIT) {
@@ -130,27 +139,9 @@ final class Zip
 
   private function write(string $bytes): void
   {
-    if (fwrite($this->handle(), $bytes) !== strlen($bytes)) {
-      throw ZipFailed::writing($this->path);
+    if (fwrite($this->out, $bytes) !== strlen($bytes)) {
+      throw ZipFailed::because(Fault::Unwritten, 'the box');
     }
-  }
-
-  private function offset(): int
-  {
-    $at = ftell($this->handle());
-
-    return $at === false ? throw ZipFailed::writing($this->path) : $at;
-  }
-
-  /** @return resource */
-  private function handle()
-  {
-    if ($this->handle === null) {
-      $folder = dirname($this->path);
-      $opened = (is_dir($folder) || mkdir($folder, 0700, true)) ? fopen($this->path, 'xb') : false;
-      $this->handle = $opened ?: throw ZipFailed::writing($this->path);
-    }
-
-    return $this->handle;
+    $this->offset += strlen($bytes);
   }
 }

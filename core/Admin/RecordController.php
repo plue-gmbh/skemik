@@ -28,6 +28,7 @@ use Domain\Exceptions\StaleWrite;
 use Domain\Exceptions\ValueTaken;
 use Domain\LocalisedText;
 use Domain\Props;
+use Domain\Reason;
 use Domain\Relation;
 use Domain\Slug;
 use Domain\Violation;
@@ -156,7 +157,7 @@ final readonly class RecordController
     $locales = $this->settings->locales();
 
     return $tag === null ? $locales[0] : array_find($locales, fn (Locale $locale): bool => $locale->tag === $tag)
-      ?? throw MalformedValue::named('locale of this install', $tag);
+      ?? throw MalformedValue::because(Reason::UnheldLocale, ['tag' => $tag]);
   }
 
   /* A row answered to a save opens with no query: the page it lands on keeps its own. */

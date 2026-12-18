@@ -33,6 +33,7 @@ use Auth\Smtp;
 use Auth\Token;
 use Auth\TokenRepository;
 use Domain\Entity;
+use Feed\Documents;
 use Feed\FeedRequest;
 use Feed\PublicFilter;
 use Feed\Targets;
@@ -108,6 +109,7 @@ final readonly class Common
   public Thumbnail $thumbnails;
   public Profile $named;
   public Targets $targets;
+  public Documents $documents;
 
   public function __construct(
     public string $root,
@@ -291,5 +293,7 @@ final readonly class Common
     $this->terms = new Terms($this->profile, $this->words->terms());
     $this->targets = new Targets($this->entities, $this->relations, $this->collections, $this->profile,
       $this->schema, $this->request->origin());
+    $this->documents = new Documents($this->profile, $this->schema, $this->entities, $this->relations,
+      $this->collections, $this->words, $this->clock, $this->request->origin());
   }
 }

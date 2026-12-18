@@ -8,7 +8,9 @@ use Admin\DataLayout;
 use Admin\Notices;
 use Http\ErrorHandler;
 use Http\Response;
+use Support\Cause;
 use Support\Clock;
+use Support\Fault;
 use Support\Fetch;
 use Support\Fetched;
 use Support\FetchFailed;
@@ -102,7 +104,7 @@ final readonly class Updater
     try {
       $manifest = $this->check->manifest();
     } catch (UpdateRefused $failure) {
-      $this->check->record($report->checkedAt($now->format(Clock::STORED), $failure->getMessage(), null));
+      $this->check->record($report->checkedAt($now->format(Clock::STORED), $failure->cause, null));
 
       return null;
     }
@@ -125,8 +127,8 @@ final readonly class Updater
     try {
       $this->installed($manifest);
     } catch (UpdateRefused | FetchFailed | SnapshotFailed $failure) {
-      $this->check->record($before->refusing($manifest->version, $failure->getMessage(),
-        !$failure instanceof UpdateRefused || $failure->again));
+      $this->check->record($before->refusing($manifest->version, $failure->cause,
+        !$failure instanceof UpdateRefused || $failure->again()));
       $before->refused === $manifest->version || $this->notices->refused($manifest->version);
 
       return;
@@ -153,7 +155,7 @@ final readonly class Updater
   {
     $missing = $this->missing();
     if ($missing !== null) {
-      throw UpdateRefused::because($missing);
+      throw new UpdateRefused($missing);
     }
     function_exists('ignore_user_abort') && ignore_user_abort(true);
     function_exists('set_time_limit') && set_time_limit(0);
@@ -161,7 +163,7 @@ final readonly class Updater
     try {
       $trusted = $this->signature->verify($archive, (string) file_get_contents($minisig));
       if (preg_match('/\bversion ' . preg_quote($manifest->version, '/') . '(\s|$)/', $trusted) !== 1) {
-        throw UpdateRefused::signature('names another version: ' . $trusted);
+        throw UpdateRefused::because(Fault::SignatureVersion, $trusted);
       }
       $this->installer->stage($archive);
     } finally {
@@ -182,19 +184,19 @@ final readonly class Updater
     }
   }
 
-  private function missing(): ?string
+  private function missing(): ?Cause
   {
     $needed = ['sodium', 'phar', ...(str_starts_with(Release::ADDRESS, 'https://') ? ['openssl'] : [])];
     foreach ($needed as $extension) {
       if (!extension_loaded($extension)) {
-        return 'the PHP extension ' . $extension . ' is missing';
+        return new Cause(Fault::Extension, $extension);
       }
     }
 
     return match (true) {
-      !$this->installer->writable() => 'PHP cannot write into the folder holding index.php',
+      !$this->installer->writable() => new Cause(Fault::Unwritten, $this->installer->root),
       (DataLayout::free($this->data) ?? DataLayout::FREE_BYTES) < DataLayout::FREE_BYTES
-        => 'fewer than ' . intdiv(DataLayout::FREE_BYTES, 1_000_000) . ' MB are free where the data lies',
+        => new Cause(Fault::Room, (string) intdiv(DataLayout::FREE_BYTES, 1_000_000)),
       default => null,
     };
   }
@@ -205,10 +207,10 @@ final readonly class Updater
   private function swapped(Manifest $manifest): void
   {
     array_map(class_exists(...), [SnapshotFailed::class, FetchFailed::class, Fetched::class, UpdateRefused::class,
-      ErrorHandler::class]);
+      Cause::class, Fault::class, ErrorHandler::class]);
     $marker = fopen($this->data . '/' . Move::MARKER, 'c');
     if ($marker === false || !flock($marker, LOCK_EX | LOCK_NB)) {
-      throw UpdateRefused::because('the holdings are being moved by another request');
+      throw UpdateRefused::because(Fault::Moving);
     }
     try {
       ftruncate($marker, 0);
@@ -248,7 +250,7 @@ final readonly class Updater
       if ($reason !== null) {
         $this->installer->revert();
         unlink($this->data . '/' . Move::MARKER);
-        throw UpdateRefused::release('the holdings could not be moved: ' . $reason);
+        throw UpdateRefused::because(Fault::Unmoved, $reason);
       }
       usleep(250_000);
     }

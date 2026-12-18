@@ -15,8 +15,8 @@ final readonly class ValueObject
 {
   /**
    * @param list<string> $keys the schema.org spelling of every key
-   * @param list<string> $bearing the keys a † on this value object requires —
-   *   never one of two, because the profile holds no rule spanning two fields
+   * @param list<string> $bearing the keys a † on this value object requires, and a row needs where its field
+   *   names none of its own — never one of two, because the profile holds no rule spanning two fields
    * @param bool $amount an amount object: a use carries its bearing keys
    *   and the unit where an organisation can vary it, never the range keys nobody fills.
    *   Every other value object gives a use all of its keys.
@@ -83,6 +83,12 @@ final readonly class ValueObject
   public function has(string $key): bool
   {
     return in_array($key, $this->keys, true);
+  }
+
+  /** @return list<string> the keys a row of the field needs */
+  public function needed(FieldDefinition $field): array
+  {
+    return $field->bearing === [] ? $this->bearing : $field->bearing;
   }
 
   /* A value object with no bearing key cannot be required: there is no test for

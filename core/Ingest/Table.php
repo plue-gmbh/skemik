@@ -104,9 +104,6 @@ final readonly class Table
       @psalm-taint-escape has_quotes */
   public function template(Collection $collection, Locale $language): string
   {
-    /* A spreadsheet program parts a file's cells by its region's list separator, a comma where English
-       is written and a semicolon wherever the comma is the decimal's, so each opens its own in columns. */
-    $separator = explode('-', $language->tag)[0] === 'en' ? ',' : ';';
     $type = $this->profile->byType($collection->type);
     $fills = function (string $key) use ($type): bool {
       $parts = explode('.', $key, 2);
@@ -120,7 +117,7 @@ final readonly class Table
     };
 
     return Csv::BYTE_ORDER_MARK
-      . implode($separator, array_keys(array_filter($this->columns($collection), $fills))) . "\r\n";
+      . implode(Csv::separator($language), array_keys(array_filter($this->columns($collection), $fills))) . "\r\n";
   }
 
   /** Every name a header may hold: the table's own columns, and after each reference its words and after

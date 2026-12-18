@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Update;
 
 use Http\Response;
+use Support\Cause;
 use Support\Clock;
+use Support\Fault;
 
 /* The snapshot nobody asks for: one a day, on the first request of the day as
    the install lives it, after the answer has left and under a lock, there being
@@ -34,14 +36,14 @@ final readonly class Daily
         return;
       }
       $today = $this->today();
-      $this->backup->record(new DailyReport($today, 'the run did not finish', false));
+      $this->backup->record(new DailyReport($today, new Cause(Fault::Unfinished), false));
       $this->backup->record($this->attempt($today));
     });
   }
 
   private function attempt(string $today): DailyReport
   {
-    $reason = '';
+    $cause = null;
     foreach ([new Ladder(), new Ladder(weeks: 0), new Ladder(days: 3, weeks: 0)] as $level => $ladder) {
       $level === 0 || $this->backup->thin($ladder);
       try {
@@ -49,11 +51,11 @@ final readonly class Daily
 
         return new DailyReport($today, null, $level > 0);
       } catch (SnapshotFailed $failure) {
-        $reason = $failure->getMessage();
+        $cause = $failure->cause;
       }
     }
 
-    return new DailyReport($today, $reason, true);
+    return new DailyReport($today, $cause, true);
   }
 
   private function due(): bool

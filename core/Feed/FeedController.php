@@ -22,7 +22,6 @@ use Storage\Collection;
 use Storage\CollectionStore;
 use Storage\EntityRepository;
 use Storage\Modified;
-use Storage\RelationRepository;
 use Storage\SettingStore;
 use Support\Markup;
 use Support\Clock;
@@ -44,7 +43,7 @@ final readonly class FeedController
     private Profile $profile,
     private SchemaOrg $schema,
     private EntityRepository $entities,
-    private RelationRepository $relations,
+    private Documents $documents,
     private CollectionStore $collections,
     private SettingStore $settings,
     private Authorizer $authorizer,
@@ -169,15 +168,9 @@ final readonly class FeedController
   private function format(Request $request, Route $route, PublicFilter $filter,
     Locale $locale): JsonLd|Html|Csv|Markdown
   {
-    $held = $this->collections->all();
-    $addresses = new Addresses($this->profile, $this->entities, $filter, $locale, $request->origin(), $held);
-    $derived = new Derivations($this->profile, $this->schema, $this->entities, $this->relations,
-      fn (Entity $row): bool => $addresses->collectionOf($row) !== null, $filter->readings($held), $this->clock);
     $markup = new Markup(words: $this->words->in($locale->tag));
-    $document = new JsonLd($this->profile->worded($this->words->fields($locale->tag)), $this->schema,
-      $this->entities, $this->relations, $filter, $locale, $request->origin(), $addresses, $derived,
-      markup: $this->rendered($request) ? $markup : null);
-    $prefix = $request->origin() . '/feed/' . $locale->tag . '/';
+    $document = $this->documents->in($locale, $filter, $this->rendered($request) ? $markup : null);
+    $prefix = $this->documents->prefix($locale);
     $negotiator = new Negotiator($document,
       new Html($document, Address::linked($prefix, '.html'), $locale, $markup),
       new Csv($document, Address::inTable($prefix), $filter, new Columns($this->profile, $this->schema)),

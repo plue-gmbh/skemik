@@ -15,6 +15,7 @@ use Domain\Exceptions\MalformedValue;
 use Domain\Exceptions\ValueTaken;
 use Domain\Locale;
 use Domain\Props;
+use Domain\Reason;
 use Domain\Relation;
 use Domain\Slug;
 use Domain\Violation;
@@ -107,12 +108,12 @@ final readonly class ImportController
     $locales = $this->settings->locales();
 
     return $tag === null ? $locales[0] : array_find($locales, fn (Locale $locale): bool => $locale->tag === $tag)
-      ?? throw MalformedValue::named('locale of this install', $tag);
+      ?? throw MalformedValue::because(Reason::UnheldLocale, ['tag' => $tag]);
   }
 
   private function text(?Upload $upload): string
   {
-    $said = ['name' => $upload?->name ?? '', 'limit' => Intake::size(Upload::limit())];
+    $said = ['name' => $upload?->name ?? '', 'limit' => $this->words->size(Upload::limit())];
     $refusal = match (true) {
       $upload === null, $upload->error === UPLOAD_ERR_NO_FILE => 'media.none',
       in_array($upload->error, [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true) => 'media.too_large',

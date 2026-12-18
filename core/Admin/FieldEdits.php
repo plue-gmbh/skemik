@@ -11,6 +11,7 @@ use Domain\Exceptions\MalformedValue;
 use Domain\Locale;
 use Domain\LocalisedText;
 use Domain\Props;
+use Domain\Reason;
 use Domain\Relation;
 use Feed\Spelling;
 use Http\Request;
@@ -142,7 +143,7 @@ final readonly class FieldEdits
     $localised = new LocalisedText($this->profile->byType($entity->type));
     foreach ($sent as $tag => $words) {
       $locale = array_find($this->settings->locales(), fn (Locale $each): bool => $each->tag === (string) $tag)
-        ?? throw MalformedValue::named('locale of this install', (string) $tag);
+        ?? throw MalformedValue::because(Reason::UnheldLocale, ['tag' => (string) $tag]);
       $entity = $localised->write($entity, $locale, $this->words($collection, $entity, $words));
       $edges = $this->spoken($collection, $entity, $locale, $edges, (array) $words);
     }
@@ -195,7 +196,7 @@ final readonly class FieldEdits
     $held = array_find($collection->fields, fn (CollectionField $field): bool => $field->key === $key);
     $field = $held === null ? null : $type->field($key);
     if ($field === null || !$field->writtenBy->hasEditor()) {
-      throw MalformedValue::named('field a person writes in ' . $collection->name, $key);
+      throw MalformedValue::because(Reason::Unwritten, ['collection' => $collection->name, 'key' => $key]);
     }
 
     return $field;

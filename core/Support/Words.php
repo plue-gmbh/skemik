@@ -80,6 +80,27 @@ final readonly class Words
     return (string) (new \NumberFormatter($this->language, \NumberFormatter::DECIMAL))->format($count);
   }
 
+  /* An amount to its first decimal place; `$least` 1 keeps a zero there, so a list's amounts line up. */
+  public function tenths(float $amount, int $least = 0): string
+  {
+    $formatter = new \NumberFormatter($this->language, \NumberFormatter::DECIMAL);
+    $formatter->setAttribute(\NumberFormatter::MIN_FRACTION_DIGITS, $least);
+    $formatter->setAttribute(\NumberFormatter::MAX_FRACTION_DIGITS, 1);
+    $formatter->setAttribute(\NumberFormatter::ROUNDING_MODE, \NumberFormatter::ROUND_HALFUP);
+
+    return (string) $formatter->format($amount);
+  }
+
+  /* A file's, counted as PHP's own `2M` counts, so the cap reads as the host's setting does. */
+  public function size(int $bytes): string
+  {
+    return match (true) {
+      $bytes < 1 << 20 => $this->get('size.kb', ['n' => (string) max(1, (int) round($bytes / 1024))]),
+      $bytes < 1 << 30 => $this->get('size.mb', ['n' => $this->tenths($bytes / (1 << 20))]),
+      default => $this->get('size.gb', ['n' => $this->tenths($bytes / (1 << 30))]),
+    };
+  }
+
   /* The same chrome in another language, a content locale's: what a feed
      document asked rendered words a duration in. */
   public function in(string $tag): self

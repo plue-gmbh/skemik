@@ -92,7 +92,7 @@ final readonly class CollectionController
         => $each->asks($collection->slug->value, $request->query)),
       ...$this->fields->screen($account, $collection), 'imported' => (string) $this->session->take('imported'),
       'misfits' => array_filter(explode("\n", (string) $this->session->take('misfits'))),
-      'limit' => Intake::size(Upload::limit()), 'bytes' => Upload::limit(),
+      'limit' => $this->words->size(Upload::limit()), 'bytes' => Upload::limit(),
       'csrf' => $this->csrf->token()]);
 
     return $this->frame->around($account, $person, new Screen($collection->name, $main,

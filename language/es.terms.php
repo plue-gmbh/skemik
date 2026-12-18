@@ -85,7 +85,7 @@ return [
   'ReturnByMail' => 'Por correo',
   'ReturnInStore' => 'En tienda',
   'ReturnAtKiosk' => 'En un punto de recogida',
-  'KeepProduct' => 'Quedarse el producto',
+  'KeepProduct' => 'El cliente se queda el producto',
   'FreeReturn' => 'Gratuita',
   'ReturnShippingFees' => 'Gastos de envío de la devolución',
   'ReturnFeesCustomerResponsibility' => 'A cargo del cliente',

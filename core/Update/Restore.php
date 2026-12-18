@@ -7,6 +7,7 @@ namespace Update;
 use Storage\Admission;
 use Storage\Connection;
 use Support\Clock;
+use Support\Fault;
 
 /* Puts a snapshot back whole, never the database or the media alone, since a
    half-restored pair is the state a snapshot of both exists to make
@@ -39,8 +40,8 @@ final readonly class Restore
   public function put(Snapshot $snapshot, string $owner): void
   {
     $holdings = $snapshot->path . '/holdings';
-    if (!is_file($holdings . '/data.sqlite') || !is_dir($holdings . '/media')) {
-      throw SnapshotFailed::incomplete($snapshot->name);
+    foreach (['data.sqlite', 'media'] as $part) {
+      file_exists($holdings . '/' . $part) || throw SnapshotFailed::because(Fault::Missing, $holdings . '/' . $part);
     }
     /* Lifted as for a move: a limit met mid-restore skips the `finally` and leaves the marker for its hour. */
     function_exists('ignore_user_abort') && ignore_user_abort(true);
@@ -65,7 +66,8 @@ final readonly class Restore
     $staged = $this->data . '/' . self::STAGED;
     $this->backup->remove($staged);
     $this->backup->linkTree($from . '/media', $staged . '/media');
-    copy($from . '/data.sqlite', $staged . '/data.sqlite') || throw SnapshotFailed::restoring('copy the database');
+    copy($from . '/data.sqlite', $staged . '/data.sqlite')
+      || throw SnapshotFailed::because(Fault::Unwritten, $staged . '/data.sqlite');
   }
 
   /* On the copy's own connection, closed on return so its folder can be renamed. */
@@ -82,10 +84,10 @@ final readonly class Restore
     $staged = $this->data . '/' . self::STAGED;
     $displaced = $this->data . '/' . self::DISPLACED;
     $this->backup->remove($displaced);
-    rename($live, $displaced) || throw SnapshotFailed::restoring('move the live holdings aside');
+    rename($live, $displaced) || throw SnapshotFailed::because(Fault::Unwritten, $displaced);
     if (!rename($staged, $live)) {
       rename($displaced, $live);
-      throw SnapshotFailed::restoring('move the copy into place');
+      throw SnapshotFailed::because(Fault::Unwritten, $live);
     }
     $this->backup->remove($displaced);
   }

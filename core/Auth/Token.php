@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Auth;
 
 use Domain\Exceptions\MalformedValue;
+use Domain\Reason;
 
 /* A bearer token, which after the answer that showed it exists only as a SHA-256
    hash. It is an actor in its own name, its writes logged under its label, which
@@ -33,14 +34,14 @@ final readonly class Token
   public function issuable(): self
   {
     if (trim($this->label) === '') {
-      throw MalformedValue::named('token name', $this->label);
+      throw MalformedValue::because(Reason::Nameless, []);
     }
     if ($this->expiresAt <= $this->createdAt) {
-      throw MalformedValue::named('expiry after issue', $this->expiresAt);
+      throw MalformedValue::because(Reason::ExpiryPast, []);
     }
     $latest = (new \DateTimeImmutable($this->createdAt))->add(new \DateInterval(self::LONGEST));
     if (new \DateTimeImmutable($this->expiresAt) > $latest) {
-      throw MalformedValue::named('expiry within two years of issue', $this->expiresAt);
+      throw MalformedValue::because(Reason::ExpiryTooLate, []);
     }
 
     return $this;

@@ -26,7 +26,7 @@ final readonly class Proofs
     try {
       $found = (string) $this->fetch->patch($origin . '/install')->status;
     } catch (FetchFailed $failure) {
-      $found = $failure->getMessage();
+      $found = $failure->cause->worded($this->words);
     }
 
     return new Requirement($this->words->get($found === '404' ? 'install.patch' : 'install.patch_unmet',
@@ -57,7 +57,7 @@ final readonly class Proofs
       return $this->fetch->get($url);
     } catch (FetchFailed $failure) {
       throw InstallRefused::because($this->words->get('install.refused.unreachable',
-        ['reason' => $failure->getMessage()]));
+        ['reason' => $failure->cause->worded($this->words)]));
     }
   }
 }

@@ -206,7 +206,7 @@ $icon = fn (string $name): string => trim($template->render('partials/icon', ['n
       </legend>
       <template v-for="key in field.keys" :key="key">
         <div v-if="refers(entry[key])" class="picker-key picker-referred" role="group" :aria-label="key">
-          <span class="picker-key-name">{{ key }}<span v-if="field.bearing.includes(key)"
+          <span class="picker-key-name">{{ key }}<span v-if="field.needed.includes(key)"
             class="picker-bearing"> · {{ words['picker.bearing'] }}</span></span>
           <span class="picker-item">
             <span class="chip" :class="{ 'is-gone': entry[key].gone }"><span class="chip-mark"><svg class="glyph"
@@ -219,7 +219,7 @@ $icon = fn (string $name): string => trim($template->render('partials/icon', ['n
           <p v-if="entry[key].draft" class="popover-hint is-warning">{{ words['picker.draft'] }}</p>
         </div>
         <label v-else class="picker-key">
-          <span class="picker-key-name">{{ key }}<span v-if="field.bearing.includes(key)"
+          <span class="picker-key-name">{{ key }}<span v-if="field.needed.includes(key)"
             class="picker-bearing"> · {{ words['picker.bearing'] }}</span></span>
           <input v-if="shaped(entry[key])" class="popover-input picker-value" :value="JSON.stringify(entry[key])"
             disabled>

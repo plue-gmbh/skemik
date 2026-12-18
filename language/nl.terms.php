@@ -14,7 +14,7 @@ return [
   'EventCancelled' => 'Afgelast',
   'EventPostponed' => 'Uitgesteld',
   'EventRescheduled' => 'Verplaatst',
-  'EventMovedOnline' => 'Online verplaatst',
+  'EventMovedOnline' => 'Verplaatst naar online',
   'OfflineEventAttendanceMode' => 'Ter plaatse',
   'OnlineEventAttendanceMode' => 'Online',
   'MixedEventAttendanceMode' => 'Hybride',

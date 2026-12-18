@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Update;
 
+use Support\Fault;
+
 /* minisign's prehashed signature, verified through `sodium` against the key in
    the source and nothing else: Ed25519 over the archive's Blake2b-512, read in
    chunks, and a second signature over the first and the trusted comment, which
@@ -30,26 +32,26 @@ final readonly class Signature
     [$id, $public] = $this->publicKey();
     $lines = explode("\n", trim(str_replace("\r", '', $minisig)));
     if (count($lines) !== 4 || !str_starts_with($lines[2], self::TRUSTED)) {
-      throw UpdateRefused::signature('is not a minisign signature');
+      throw UpdateRefused::because(Fault::Signature, 'not a minisign signature');
     }
     $signed = base64_decode($lines[1], true);
     $global = base64_decode($lines[3], true);
     if ($signed === false || strlen($signed) !== 74 || $global === false || strlen($global) !== 64) {
-      throw UpdateRefused::signature('is malformed');
+      throw UpdateRefused::because(Fault::Signature, 'malformed');
     }
     if (substr($signed, 0, 2) !== 'ED') {
-      throw UpdateRefused::signature('is not prehashed');
+      throw UpdateRefused::because(Fault::Signature, 'not prehashed');
     }
     if (substr($signed, 2, 8) !== $id) {
-      throw UpdateRefused::signature('is signed with another key');
+      throw UpdateRefused::because(Fault::SignatureKey);
     }
     $signature = substr($signed, 10);
     $trusted = substr($lines[2], strlen(self::TRUSTED));
     if (!sodium_crypto_sign_verify_detached($global, $signature . $trusted, $public)) {
-      throw UpdateRefused::signature('does not verify over its trusted comment');
+      throw UpdateRefused::because(Fault::Signature, 'does not verify over its trusted comment');
     }
     if (!sodium_crypto_sign_verify_detached($signature, $this->hashed($archive), $public)) {
-      throw UpdateRefused::signature('does not verify over the archive');
+      throw UpdateRefused::because(Fault::Signature, 'does not verify over the archive');
     }
 
     return $trusted;
@@ -61,7 +63,7 @@ final readonly class Signature
     $lines = array_values(array_filter(explode("\n", trim($this->key))));
     $decoded = base64_decode($lines[count($lines) - 1] ?? '', true);
     if ($decoded === false || strlen($decoded) !== 42 || substr($decoded, 0, 2) !== 'Ed') {
-      throw UpdateRefused::signature('cannot be checked: the key in the source is not a minisign key');
+      throw UpdateRefused::because(Fault::Signature, 'the key in the source is not a minisign key');
     }
 
     return [substr($decoded, 2, 8), substr($decoded, 10)];
@@ -69,7 +71,7 @@ final readonly class Signature
 
   private function hashed(string $path): string
   {
-    $file = fopen($path, 'r') ?: throw UpdateRefused::because('the archive could not be read');
+    $file = fopen($path, 'r') ?: throw UpdateRefused::because(Fault::Unread, $path);
     $state = sodium_crypto_generichash_init('', 64);
     while (!feof($file)) {
       sodium_crypto_generichash_update($state, (string) fread($file, self::CHUNK));

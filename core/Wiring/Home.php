@@ -16,6 +16,7 @@ use Admin\NeedsLook;
 use Admin\QuestionController;
 use Admin\Register;
 use Auth\Account;
+use Feed\Columns;
 use Feed\DumpFiles;
 use Feed\DumpManifest;
 use Feed\Export;
@@ -25,7 +26,6 @@ use Http\Response;
 use Http\Route;
 use Storage\Figures;
 use Storage\Oversights;
-use Support\Zip;
 
 /* The home screen, whose cards show the accounts, keys and languages `Settings`
    writes, the saved questions a query bar writes, the whole log its Last changed
@@ -56,24 +56,23 @@ final readonly class Home
   private function export(Account $account): ExportController
   {
     $common = $this->common;
-    $box = new Zip($common->premises->data . '/staging/export-' . $common->uuid->generate() . '.zip',
-      $common->clock->now());
-    return new ExportController($common->authorizer, $this->dump($account, $box), $box, $common->premises->data,
+    return new ExportController($common->authorizer, $this->dump($account), $common->premises->data,
       $common->log, $common->collections, $common->frame(), $common->sidebar, $common->session, $common->csrf,
       $common->limit(10, 3600), $common->uuid, $common->clock, $common->template, $common->words);
   }
 
-  /* The dump is the reader's own screen written to disk, so its filter is the
-     account's read scope, as the library's door builds it. */
-  private function dump(Account $account, Zip $box): Export
+  /* The dump is the reader's own screen downloaded, so its filter is the account's
+     read scope, as the library's door builds it. */
+  private function dump(Account $account): Export
   {
     $common = $this->common;
     $filter = new PublicFilter($common->profile, $common->clock, null, $account->read);
     $media = new DumpFiles($common->entities, $filter, $common->premises->data . '/holdings/media');
-    return new Export($common->profile, $common->schema, $common->entities, $common->relations,
+    return new Export($common->profile, $common->schema, $common->entities,
       $common->collections, $common->settings, $filter, $common->authorizer, $account, $common->request->origin(),
       $media, new DumpManifest($media, $account, (string) $common->requirePerson()->props->string('name'),
-      $common->clock), $box, $common->clock, $common->terms, $common->words);
+      $common->clock), $common->documents, new Columns($common->profile, $common->schema), $common->terms,
+      $common->words);
   }
 
   private function find(): FindController

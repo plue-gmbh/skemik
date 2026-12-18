@@ -15,14 +15,12 @@ use Storage\Collection;
 use Storage\CollectionStore;
 use Storage\EntityRepository;
 use Storage\Query;
-use Storage\RelationRepository;
 use Storage\SettingStore;
-use Support\Clock;
 use Support\Json;
 use Support\Words;
 use Support\Zip;
 
-/* The dump an organisation takes with it, written into one box: a tree per format, a
+/* The dump an organisation takes with it, written into one box as it leaves: a tree per format, a
    file per record and a listing per page, the files under `media/`, and
    `manifest.jsonld` at the root. It runs under the reader's read scope through
    `PublicFilter`, so every question of what comes out is that one object's
@@ -44,7 +42,6 @@ final readonly class Export
     private Profile $profile,
     private SchemaOrg $schema,
     private EntityRepository $entities,
-    private RelationRepository $relations,
     private CollectionStore $collections,
     private SettingStore $settings,
     private PublicFilter $filter,
@@ -53,8 +50,8 @@ final readonly class Export
     private string $origin,
     private DumpFiles $media,
     private DumpManifest $manifest,
-    private Zip $box,
-    private Clock $clock,
+    private Documents $documents,
+    private Columns $columns,
     private Terms $terms,
     private Words $words,
     private Json $json = new Json(),
@@ -102,7 +99,7 @@ final readonly class Export
     $members = $count === 0 ? [] : $this->entities->list($query);
     $bytes = $this->weight($this->listed($members, $held, $formats, $query, $count));
     foreach ($members as $member) {
-      $documents = $this->documents($member, $held, $formats, $locale->tag . '/' . $held->slug->value);
+      $documents = $this->formatted($member, $held, $formats, $locale->tag . '/' . $held->slug->value);
       $bytes += $this->weight($documents) + strlen($this->json->encode($this->manifest->entry($member, $documents)));
     }
 
@@ -116,23 +113,27 @@ final readonly class Export
       array_keys($documents), $documents));
   }
 
-  /** @return int the records written, over every locale the install holds */
-  public function write(): int
+  /* The manifest's entries wait outside memory, since they grow with every record. */
+  public function write(Zip $box): void
   {
-    $entries = [];
+    $manifest = Zip::held();
+    Zip::hold($manifest, substr($this->json->encode($this->manifest->head()), 0, -1) . ',"records":[');
+    $between = '';
     foreach ($this->settings->locales() as $locale) {
-      $this->put($this->index($locale));
+      $this->put($box, $this->index($locale));
       foreach ($this->readable() as $held) {
-        $entries = [...$entries, ...$this->collection($held, $locale)];
+        foreach ($this->collection($box, $held, $locale) as $entry) {
+          Zip::hold($manifest, $between . $this->json->encode($entry));
+          $between = ',';
+        }
       }
     }
     foreach ($this->files() as $path => $file) {
-      $this->box->addFile($path, $file);
+      $box->addFile($path, $file);
     }
-    $this->put(['manifest.jsonld' => $this->json->encode($this->manifest->of($entries))]);
-    $this->box->close();
-
-    return count($entries);
+    Zip::hold($manifest, ']}');
+    $box->addStream('manifest.jsonld', $manifest);
+    $box->close();
   }
 
   /** @return list<Collection> */
@@ -145,45 +146,36 @@ final readonly class Export
       it: a collection of 27 000 articles is one walk and never one document, and
       the serialisers are the page's, so what they remember leaves with it. The
       collection is counted once: counted per page, it was read whole for each.
-      @return list<array<string, mixed>> the manifest entries of this collection */
-  private function collection(Collection $held, Locale $locale): array
+      @return \Generator<int, array<string, mixed>> each record's manifest entry, once it is written */
+  private function collection(Zip $box, Collection $held, Locale $locale): \Generator
   {
     $folder = $locale->tag . '/' . $held->slug->value;
-    $entries = [];
     $total = null;
     for ($page = 1; ; $page++) {
       $query = $this->filter->query(new Query($held->type, locale: $locale, page: $page,
         perPage: Query::MAX_PER_PAGE), $held);
       if ($query === null) {
-        return $entries;
+        return;
       }
       $total ??= $this->entities->count($query);
       $formats = $this->serialisers($locale);
       $members = $this->entities->list($query);
       foreach ($members as $member) {
-        $entries[] = $this->record($member, $held, $formats, $folder);
+        $documents = $this->formatted($member, $held, $formats, $folder);
+        $this->put($box, $documents);
+        yield $this->manifest->entry($member, $documents);
       }
-      $this->put($this->listed($members, $held, $formats, $query, $total));
+      $this->put($box, $this->listed($members, $held, $formats, $query, $total));
       /* No empty page is written past the last. */
       if ($page * Query::MAX_PER_PAGE >= $total) {
-        return $entries;
+        return;
       }
     }
   }
 
   /** @param array<string, JsonLd|Html|Csv|Markdown> $formats
-      @return array<string, mixed> the record's manifest entry */
-  private function record(Entity $entity, Collection $held, array $formats, string $folder): array
-  {
-    $documents = $this->documents($entity, $held, $formats, $folder);
-    $this->put($documents);
-
-    return $this->manifest->entry($entity, $documents);
-  }
-
-  /** @param array<string, JsonLd|Html|Csv|Markdown> $formats
       @return array<string, string> each format's document by its path in the box */
-  private function documents(Entity $entity, Collection $held, array $formats, string $folder): array
+  private function formatted(Entity $entity, Collection $held, array $formats, string $folder): array
   {
     $documents = [];
     foreach ($formats as $format => $serialiser) {
@@ -205,7 +197,7 @@ final readonly class Export
     $locale = $query->locale ?? $this->settings->locales()[0];
     $first = $query->page === 1;
     $asked = ['per_page' => $query->perPage, ...($first ? [] : ['page' => $query->page])];
-    $address = $this->prefix($locale) . $held->slug->value . '?' . http_build_query($asked);
+    $address = $this->documents->prefix($locale) . $held->slug->value . '?' . http_build_query($asked);
     $file = $locale->tag . '/' . $held->slug->value . '/' . ($first ? 'index' : 'page-' . $query->page);
     $documents = [];
     foreach ($formats as $format => $serialiser) {
@@ -227,18 +219,12 @@ final readonly class Export
   /** @return array<string, JsonLd|Html|Csv|Markdown> */
   private function serialisers(Locale $locale): array
   {
-    $held = $this->collections->all();
-    $addresses = new Addresses($this->profile, $this->entities, $this->filter, $locale, $this->origin, $held);
-    $derived = new Derivations($this->profile, $this->schema, $this->entities, $this->relations,
-      fn (Entity $row): bool => $addresses->collectionOf($row) !== null, $this->filter->readings($held),
-      $this->clock);
-    $document = new JsonLd($this->worded($locale), $this->schema, $this->entities, $this->relations,
-      $this->filter, $locale, $this->origin, $addresses, $derived, built: new \ArrayObject());
+    $document = $this->documents->in($locale, $this->filter)->remembering();
     $address = fn (string $format): Address =>
-      Address::inDump($this->prefix($locale), '.' . $format, $this->origin . '/media/');
+      Address::inDump($this->documents->prefix($locale), '.' . $format, $this->origin . '/media/');
 
     $formats = ['jsonld' => $document, 'html' => new Html($document, $address('html'), $locale),
-      'csv' => new Csv($document, $address('csv'), $this->filter, new Columns($this->profile, $this->schema)),
+      'csv' => new Csv($document, $address('csv'), $this->filter, $this->columns),
       'md' => new Markdown($document, $address('md'))];
     /* The page's claim is the box holding all four: a format dropped here is a
        promise broken in a folder nobody re-reads. */
@@ -254,8 +240,9 @@ final readonly class Export
     $arranged = array_filter($this->collections->all(),
       fn (Collection $held): bool => $this->authorizer->arranges($this->taker, $held));
 
-    return new Catalog($this->worded($locale), new Variables($this->schema, $this->terms), $this->filter,
-      $this->origin, array_values(array_map(fn (Collection $held): string => $held->slug->value, $arranged)));
+    return new Catalog($this->profile->worded($this->words->fields($locale->tag)),
+      new Variables($this->schema, $this->terms), $this->filter, $this->origin,
+      array_values(array_map(fn (Collection $held): string => $held->slug->value, $arranged)));
   }
 
   /** @return array<string, string> the fields' names in one language, by its path in the box */
@@ -265,26 +252,16 @@ final readonly class Export
       $this->catalog($locale)->collections($this->collections->all(), $locale))];
   }
 
-  private function worded(Locale $locale): Profile
-  {
-    return $this->profile->worded($this->words->fields($locale->tag));
-  }
-
-  private function prefix(Locale $locale): string
-  {
-    return $this->origin . '/feed/' . $locale->tag . '/';
-  }
-
   /** @param array<string, string> $documents by their paths in the box */
-  private function put(array $documents): void
+  private function put(Zip $box, array $documents): void
   {
     foreach ($documents as $path => $body) {
       /* `Address` writes one `../` into every link in the box, which is right only
          while every document sits at `<format>/<locale>/<collection>/`; a catalog
-         and the manifest link to no file. */
-      assert(substr_count($path, '/') === 3 || str_ends_with($path, '/index.jsonld')
-        || $path === 'manifest.jsonld', 'a document of the dump sits two folders under its format tree');
-      $this->box->add($path, $body);
+         links to no file. */
+      assert(substr_count($path, '/') === 3 || str_ends_with($path, '/index.jsonld'),
+        'a document of the dump sits two folders under its format tree');
+      $box->add($path, $body);
     }
   }
 }

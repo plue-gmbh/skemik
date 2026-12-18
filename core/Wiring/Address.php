@@ -59,7 +59,7 @@ final readonly class Address
   private function feed(): FeedController
   {
     $common = $this->common;
-    return new FeedController($common->profile, $common->schema, $common->entities, $common->relations,
+    return new FeedController($common->profile, $common->schema, $common->entities, $common->documents,
       $common->collections, $common->settings, $common->authorizer, $common->parameters, $common->targets,
       $common->terms, $common->clock, $common->words,
       new Modified($common->db, $common->clock, $common->premises->data . '/' . Move::STAMP));

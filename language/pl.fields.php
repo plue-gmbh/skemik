@@ -368,7 +368,7 @@ return [
   'start_date' => 'Początek',
   'end_date' => 'Koniec',
   'door_time' => 'Otwarcie drzwi',
-  'previous_start_date' => 'Poprzedni początek',
+  'previous_start_date' => 'Poprzedni termin',
   'event_status' => 'Status',
   'event_attendance_mode' => 'Udział',
   'event_schedule' => 'Cykliczność',

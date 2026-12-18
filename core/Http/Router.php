@@ -33,6 +33,7 @@ final readonly class Router
     'POST /c/{collection}' => Endpoint::RecordCreate,
     'POST /c/{collection}/import' => Endpoint::RecordsImport,
     'GET /c/{collection}/import/template' => Endpoint::RecordsTemplate,
+    'POST /c/{collection}/export' => Endpoint::RecordsExport,
     'GET /c/{collection}/{slug}' => Endpoint::Record,
     'PATCH /c/{collection}/{id}' => Endpoint::RecordPatch,
     'POST /c/{collection}/trash' => Endpoint::RecordsDelete,

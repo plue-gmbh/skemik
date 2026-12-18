@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Update;
 
+use Support\Fault;
+
 /* The archive unpacked through `phar` into `staging/`, checked for every entry
    point and copied into `.staged/` under the domain root, since the swap is
    renames and a rename stays on its filesystem. The flat layout makes the swap
@@ -13,7 +15,8 @@ namespace Update;
    archive not containing it. `.htaccess` is replaced between `# BEGIN Skemik`
    and `# END Skemik`, and every line outside is kept. A host may add the line
    that picks the PHP version there, and losing it would answer the site with
-   the boot page naming the old PHP. */
+   the boot page naming the old PHP. A root without one, on a server that never
+   reads it, is handed the shipped one. */
 final readonly class Installer
 {
   public const PAYLOAD = ['core', 'view', 'language', 'migrations', 'index.php', '.htaccess'];
@@ -25,7 +28,7 @@ final readonly class Installer
   private const BEGIN = '# BEGIN Skemik';
   private const END = '# END Skemik';
 
-  public function __construct(private string $root, private Backup $backup) {}
+  public function __construct(public string $root, private Backup $backup) {}
 
   /* Whether PHP may rename the tree's entries: on a host where the files belong
      to the FTP account and PHP runs as another user, it may not. */
@@ -42,11 +45,12 @@ final readonly class Installer
     try {
       (new \PharData($archive))->extractTo($unpacked);
     } catch (\Throwable $failure) {
-      throw UpdateRefused::because('the archive could not be unpacked: ' . $failure->getMessage());
+      throw UpdateRefused::because(Fault::Reported, $failure->getMessage());
     }
     $tree = $this->tree($unpacked);
     foreach (self::PAYLOAD as $name) {
-      file_exists($tree . '/' . $name) || throw UpdateRefused::release('the archive holds no ' . $name);
+      file_exists($tree . '/' . $name)
+        || throw UpdateRefused::because(Fault::Missing, basename($archive) . '/' . $name);
     }
     $this->backup->remove($this->root . '/' . self::STAGED);
     $this->copyTree($tree, $this->root . '/' . self::STAGED);
@@ -64,12 +68,12 @@ final readonly class Installer
     $this->htaccess($staged);
     try {
       foreach (self::PAYLOAD as $name) {
-        rename($this->root . '/' . $name, $previous . '/' . $name)
-          || throw UpdateRefused::because('the swap could not move ' . $name . ' aside');
+        !file_exists($this->root . '/' . $name) || rename($this->root . '/' . $name, $previous . '/' . $name)
+          || throw UpdateRefused::because(Fault::Unwritten, $previous . '/' . $name);
       }
       foreach (self::PAYLOAD as $name) {
         rename($staged . '/' . $name, $this->root . '/' . $name)
-          || throw UpdateRefused::because('the swap could not move ' . $name . ' into place');
+          || throw UpdateRefused::because(Fault::Unwritten, $this->root . '/' . $name);
       }
       $this->papers($staged, $previous);
     } catch (UpdateRefused $refused) {
@@ -112,7 +116,7 @@ final readonly class Installer
       is_file($this->root . '/' . $name) ? rename($this->root . '/' . $name, $previous . '/' . $name)
         : touch($previous . '/' . $name . self::ARRIVED);
       rename($staged . '/' . $name, $this->root . '/' . $name)
-        || throw UpdateRefused::because('the swap could not move ' . $name . ' into place');
+        || throw UpdateRefused::because(Fault::Unwritten, $this->root . '/' . $name);
     }
   }
 
@@ -137,7 +141,7 @@ final readonly class Installer
   /* The shipped file is the block alone, or each update would add its lines outside again. */
   private function htaccess(string $staged): void
   {
-    $live = (string) file_get_contents($this->root . '/.htaccess');
+    $live = is_file($this->root . '/.htaccess') ? (string) file_get_contents($this->root . '/.htaccess') : '';
     $begin = strpos($live, self::BEGIN);
     $end = strpos($live, self::END);
     if ($begin === false || $end === false || $end < $begin) {
@@ -151,14 +155,14 @@ final readonly class Installer
   /* Readable by the web server and not only by PHP, as a copied release is. */
   private function copyTree(string $from, string $to): void
   {
-    mkdir($to, 0755, true) || throw UpdateRefused::because('could not make ' . $to);
+    mkdir($to, 0755, true) || throw UpdateRefused::because(Fault::Unwritten, $to);
     foreach (array_diff(scandir($from) ?: [], ['.', '..']) as $name) {
       $source = $from . '/' . $name;
       $target = $to . '/' . $name;
       if (is_dir($source)) {
         $this->copyTree($source, $target);
       } elseif (!copy($source, $target)) {
-        throw UpdateRefused::because('could not copy ' . $source);
+        throw UpdateRefused::because(Fault::Unwritten, $target);
       }
     }
   }

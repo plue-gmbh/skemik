@@ -33,8 +33,8 @@ use Support\Rendered;
    there is no `expand` parameter: a nested object is a rendering of a record and
    not the record, so only a document fetched at its own address may be cached
    under that address. A record is built as a row, its values under its fields'
-   keys, which a document nests and a table writes as it stands. A dump hands it
-   `$built` for a page, so each row is built once per spelling, the JSON-LD's
+   keys, which a document nests and a table writes as it stands. A dump has it
+   remember a page (`remembering`), so each row is built once per spelling, the JSON-LD's
    (`record`) and the flat formats'. */
 final readonly class JsonLd
 {
@@ -62,6 +62,11 @@ final readonly class JsonLd
   ) {
     $this->properties = new Properties($profile, $schema, $markup);
     $this->spelling = new Spelling($schema, $profile, $origin, $addressed);
+  }
+
+  public function remembering(): self
+  {
+    return clone($this, ['built' => new \ArrayObject()]);
   }
 
   public function rendering(Markup $markup): self

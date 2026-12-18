@@ -24,7 +24,7 @@ if (!isset($template)) {
   </header>
 <?php if ($report->refused !== null): ?>
   <p class="page-note is-refused"><?= $template->escape($words->get($report->again ? 'update.refused_again'
-    : 'update.refused', ['version' => $report->refused, 'reason' => $report->reason ?? ''])) ?></p>
+    : 'update.refused', ['version' => $report->refused, 'reason' => $report->reason?->worded($words) ?? ''])) ?></p>
 <?php endif ?>
   <div class="settings-actions">
     <form method="post" action="/settings/update/check">
@@ -55,8 +55,8 @@ if (!isset($template)) {
       <span class="record-row-name"><?= $template->escape($words->get('update.check')) ?></span>
 <?php [$check, $mark] = match (true) {
   $report->checked === null => [$words->get('update.unchecked'), ''],
-  $report->unreachable !== null => [$words->get('update.unreachable', ['reason' => $report->unreachable]),
-    ' is-failing'],
+  $report->unreachable !== null => [$words->get('update.unreachable',
+    ['reason' => $report->unreachable->worded($words)]), ' is-failing'],
   $report->pending() => [$words->get($enabled ? 'update.offered' : 'update.available',
     ['version' => $report->offered]), ''],
   default => [$words->get('update.checked'), $stale ? ' is-failing' : ' is-ok'],

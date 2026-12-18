@@ -2340,6 +2340,21 @@ a.option {
   display: none;
 }
 
+.sheet-export {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-family: var(--font-sans);
+  font-size: inherit;
+}
+
+@media (hover: hover) {
+  .sheet-export:hover {
+    text-decoration: underline;
+  }
+}
+
 .button-danger {
   padding: 7px 15px;
   border-radius: var(--radius-large);

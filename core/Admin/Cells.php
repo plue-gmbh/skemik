@@ -203,8 +203,8 @@ final readonly class Cells
   }
 
   /** Every row by its bearing key, so rows told apart by their names are told apart in the cell too, each with
-      its address or the record it names, and what it says beside its name; no rows when none has a name, since
-      the names already say how many there are.
+      its address or the record it names, and what it says beside its name; a row without that key by the days
+      it is valid; no rows when none has a name, since the names already say how many there are.
       @param array<int, Chip> $chips the records its rows refer to, by row
       @return list<CellLink> */
   private function objects(Entity $entity, FieldDefinition $field, array $chips): array
@@ -219,7 +219,8 @@ final readonly class Cells
     foreach (array_filter(is_array($items) ? $items : [], is_array(...)) as $index => $row) {
       $key = isset($row['name']) ? 'name' : (string) ($object?->bearing[0] ?? '');
       $chip = is_array($row[$key] ?? null) ? $chips[$index] ?? null : null;
-      $name = $chip === null ? $spoken($row, $key) : ($chip->gone ? $this->words->get('cell.gone') : $chip->label);
+      $name = $chip === null ? $spoken($row, $key) ?? $this->moments->span($spoken($row, 'validFrom'),
+        $spoken($row, 'validThrough')) : ($chip->gone ? $this->words->get('cell.gone') : $chip->label);
       $link = $address === null ? $chip?->href : $this->href(is_string($row[$address] ?? null) ? $row[$address] : '');
       if ($name !== null && $name !== '') {
         $named[] = new CellLink($name, $link, $object === null ? null : $this->said($object, $row, $spoken),
@@ -231,7 +232,8 @@ final readonly class Cells
   }
 
   /** What a row says beside its name: the first group of its `said` keys it holds any of, read as a range, its
-      unit after it, and the days it is valid, which tell summer hours from winter's; null where it holds none.
+      unit after it, and the days it is valid, which tell summer hours from winter's, unless they are its name;
+      null where it holds none.
       Midnight to midnight is open no time at all, the form a closed day is written in, so it says closed.
       @param array<array-key, mixed> $row
       @param \Closure(array<array-key, mixed>, string): ?string $spoken */
@@ -246,7 +248,7 @@ final readonly class Cells
       $parts === ['00:00', '00:00'] => $this->words->get('cell.closed'),
       default => implode('–', array_unique($parts)) . ($unit === null ? '' : ' ' . $unit),
     };
-    $days = in_array('validThrough', $object->keys, true)
+    $days = in_array('validThrough', $object->keys, true) && $spoken($row, $object->bearing[0] ?? 'name') !== null
       ? $this->moments->span($spoken($row, 'validFrom'), $spoken($row, 'validThrough')) : null;
     $said = array_filter([$range, $days], is_string(...));
 

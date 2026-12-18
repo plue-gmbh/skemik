@@ -33,7 +33,8 @@ use Support\Words;
    as staff, opening the collection, the fields let out named first, since
    that is the disclosure. A dump
    (`ExportController`) is shown to whoever reads the log, named by the types it
-   ran under, since who took it is the line's own. */
+   ran under, since who took it is the line's own, and a list
+   (`ListExportController`) by its collection, opening it. */
 final readonly class InstallChanges
 {
   /* What an arrangement did to its fields, in the order the log keeps: let out, withheld, added, removed. */
@@ -63,7 +64,7 @@ final readonly class InstallChanges
 
     return match ($object->item) {
       InstallItem::Account => $this->person((string) $activity->result?->string('person')),
-      InstallItem::Dump => $this->scope($activity->result ?? new Props([])),
+      InstallItem::Dump => $this->listed($activity)?->name ?? $this->scope($activity->result ?? new Props([])),
       InstallItem::Key => $this->tokens->find($object->id)->label,
       InstallItem::Locale => $object->id,
       InstallItem::Collection => $this->collection($account, $object)?->name,
@@ -83,14 +84,16 @@ final readonly class InstallChanges
     };
   }
 
-  public function href(InstallObject $object): string
+  public function href(InstallObject $object, Activity $activity): string
   {
+    $list = $object->item === InstallItem::Dump ? $this->listed($activity) : null;
+
     return match ($object->item) {
       InstallItem::Account => '/#home-accounts',
       InstallItem::Key => '/#home-grants',
       InstallItem::Locale => '/#home-languages',
       InstallItem::Collection => '/c/' . $object->id,
-      InstallItem::Dump => '/export',
+      InstallItem::Dump => $list === null ? '/export' : '/c/' . $list->slug->value,
     };
   }
 
@@ -110,6 +113,7 @@ final readonly class InstallChanges
     return match (true) {
       $named === 1 => 'change.about.field',
       $named > 1 => 'change.about.fields',
+      $activity->result?->has('list') === true => 'change.about.list',
       default => 'change.about.' . $object->item->value,
     };
   }
@@ -172,8 +176,19 @@ final readonly class InstallChanges
   /** @return list<string> */
   private function dumped(Props $kept): array
   {
-    return [$this->words->get('change.dumped', ['records' => (string) $kept->int('records'),
-      'files' => (string) $kept->int('files')])];
+    $records = $this->words->count('change', 'records', (int) $kept->int('records'));
+
+    return [$kept->has('list') ? $this->words->get('change.listed', ['records' => $records])
+      : $this->words->get('change.dumped', ['records' => $records,
+        'files' => $this->words->count('change', 'files', (int) $kept->int('files'))])];
+  }
+
+  /* The collection a list was taken from, null for a dump or where the collection is gone. */
+  private function listed(Activity $activity): ?Collection
+  {
+    $slug = $activity->result?->string('list');
+
+    return $slug === null ? null : $this->collection(null, new InstallObject(InstallItem::Collection, $slug));
   }
 
   /* The read scope a dump ran under, by the types' names in the reader's language. */

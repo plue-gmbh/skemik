@@ -202,23 +202,11 @@ final readonly class Intake
     }
   }
 
-  /* Counted as PHP's own `2M` counts, so the cap reads as the host's setting does. */
-  public static function size(int $bytes): string
-  {
-    $rounded = fn (int $power): string => rtrim(rtrim(number_format($bytes / (1 << $power), 1, '.', ''), '0'), '.');
-
-    return match (true) {
-      $bytes < 1 << 20 => max(1, (int) round($bytes / 1024)) . ' KB',
-      $bytes < 1 << 30 => $rounded(20) . ' MB',
-      default => $rounded(30) . ' GB',
-    };
-  }
-
   /** Why this file is not taken, in a sentence naming it; null where it is.
       @param list<string> $kinds */
   private function refusal(?Upload $upload, string $mime, array $kinds): ?string
   {
-    $said = ['name' => $upload?->name ?? '', 'limit' => self::size(Upload::limit()), 'type' => $mime];
+    $said = ['name' => $upload?->name ?? '', 'limit' => $this->words->size(Upload::limit()), 'type' => $mime];
 
     return match (true) {
       $upload === null, $upload->error === UPLOAD_ERR_NO_FILE => $this->words->get('media.none', $said),
@@ -240,7 +228,8 @@ final readonly class Intake
   private function drawing(Upload $upload, array $said): ?string
   {
     $violations = $this->guard->check((string) file_get_contents($upload->path));
-    $reasons = implode('; ', array_map(fn (Violation $violation): string => $violation->said(), $violations));
+    $reasons = implode('; ', array_map(fn (Violation $violation): string
+      => Reasons::worded($this->words, $violation), $violations));
 
     return $violations === [] ? null : $this->words->get('media.drawing', [...$said, 'reasons' => $reasons]);
   }
@@ -257,7 +246,8 @@ final readonly class Intake
     return move_uploaded_file($upload->path, $path) ? $path : throw UnwritableDirectory::named($this->directory);
   }
 
-  /** @return array<string, string|int> */
+  /* The size is published, so it is spelt as English does whoever uploads.
+     @return array<string, string|int> */
   private function described(Upload $upload, string $mime, string $path): array
   {
     $name = pathinfo($path, PATHINFO_FILENAME);
@@ -266,7 +256,7 @@ final readonly class Intake
     $file = trim($upload->name);
 
     return ['name' => $file === '' ? $name : $file, 'content_url' => self::ADDRESS . $name,
-      'encoding_format' => $mime, 'content_size' => self::size((int) filesize($path)),
+      'encoding_format' => $mime, 'content_size' => $this->words->in('en')->size((int) filesize($path)),
       'sha256' => (string) hash_file('sha256', $path),
       'upload_date' => $this->clock->now()->format(Clock::STORED),
       ...($size === false ? [] : ['width' => $size[0], 'height' => $size[1]]), ...$this->video->of($path, $mime)];

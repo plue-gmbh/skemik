@@ -164,8 +164,8 @@ final readonly class Validator
   /** One entry of a repeatable value object: its keys are the object's own and its
       bearing keys are what make it a value at all — an opening-hours row with no
       day is not a row somebody left half-filled, it is not an entry. Which keys
-      bear is a statement about the value object, so it is read from the object and never
-      from the type that happens to use one. A row naming a record by `@id` is
+      bear is the value object's unless the field names its own, never the type's: a
+      special-hours row needs its first date, not its day. A row naming a record by `@id` is
       somebody who read a value object's name as a type's, and is told the shape
       once rather than that `@id` is no key.
       @return list<Violation> */
@@ -196,7 +196,7 @@ final readonly class Validator
   private function unborne(FieldDefinition $field, ValueObject $object, array $value): array
   {
     $violations = [];
-    foreach ($object->bearing as $key) {
+    foreach ($object->needed($field) as $key) {
       if (!isset($value[$key]) || $value[$key] === '') {
         $violations[] = new Violation($field->key, Reason::Unborne, ['object' => $this->named($object), 'key' => $key]);
       }

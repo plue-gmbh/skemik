@@ -69,7 +69,7 @@ final readonly class SheetData
 
     return (new Json())->encode(['collection' => $collection->slug->value, 'csrf' => $csrf,
       'language' => $this->words->language, 'locale' => $firstLocale, 'zone' => $this->clock->zone->getName(),
-      'limit' => Intake::size(Upload::limit()),
+      'limit' => $this->words->size(Upload::limit()),
       'fields' => array_map(fn (Column $column): array => $this->field($column,
         $this->profile->byType($collection->type)), $editable),
       'rows' => array_map(fn (SheetRow $row): array => $this->record($row, $editable), $rows),
@@ -95,8 +95,9 @@ final readonly class SheetData
       what its input suggests where they are the world's list or a record's kinds,
       a reference's targets — which collections hold them, named in the picker's
       heading — and whether it uploads and which kinds of file, which of its keys
-      take a file of the library as a link, and an object's keys, their kinds
-      where they are not text, those that take a closed list, and those a cell reads.
+      take a file of the library as a link, and an object's keys, the object's bearing ones, the first naming a
+      row, and those a row of the field needs, their kinds where they are not text, those that take a closed
+      list, and those a cell reads.
       @return array<string, mixed> */
   private function field(Column $column, TypeDefinition $type): array
   {
@@ -114,7 +115,8 @@ final readonly class SheetData
       'accept' => $this->schema->fileKinds($object?->targets ?? $field->targets),
       'term' => $field->cardinality === Cardinality::T, 'files' => (object) $this->schema->fileKeys($field, $object),
       'target' => $edge ? $this->targets($field) : '', 'lines' => $this->lines($field),
-      'keys' => $keys, 'bearing' => $object?->bearing ?? [], 'said' => $object?->said ?? [],
+      'keys' => $keys, 'bearing' => $object?->bearing ?? [], 'needed' => $object?->needed($field) ?? [],
+      'said' => $object?->said ?? [],
       'reference' => $object?->reference,
       'refers' => $object === null && $this->profile->referring($field) !== null,
       'kinds' => (object) array_map(fn (FieldKind $kind): string => $kind->value, $object?->kinds ?? []),

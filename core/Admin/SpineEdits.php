@@ -9,6 +9,7 @@ use Domain\EntityId;
 use Domain\Exceptions\MalformedValue;
 use Domain\Locale;
 use Domain\LocalisedText;
+use Domain\Reason;
 use Domain\Slug;
 use Domain\Status;
 use Domain\Violation;
@@ -122,7 +123,7 @@ final readonly class SpineEdits
     $tag = $this->text($sent);
 
     return array_find($this->settings->locales(), fn (Locale $locale): bool => $locale->tag === $tag)
-      ?? throw MalformedValue::named('locale of this install', $tag);
+      ?? throw MalformedValue::because(Reason::UnheldLocale, ['tag' => $tag]);
   }
 
   private function text(mixed $value): string

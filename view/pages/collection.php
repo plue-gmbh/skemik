@@ -38,6 +38,8 @@ $drawn = isset($badges['']) ? $template->render('partials/grant-badge', ['words'
 $add = $words->get($uploads ? 'media.elsewhere' : 'sheet.add');
 $switch = fn (bool $menu): string => $template->render('partials/view-switch', ['words' => $words,
   'view' => $view, 'parameters' => $parameters, 'menu' => $menu]);
+$asked = http_build_query(array_diff_key($parameters, ['page' => true, 'per_page' => true, 'view' => true]));
+$exports = '/c/' . $collection->slug->value . '/export' . ($asked === '' ? '' : '?' . $asked);
 $current = $words->get('collection.view_menu', ['view' => $words->get('view.' . $view->value)]);
 ?>
 <div class="page collection-page">
@@ -165,8 +167,11 @@ $current = $words->get('collection.view_menu', ['view' => $words->get('view.' . 
   'columns' => $columns, 'rows' => $rows, 'page' => $page, 'perPage' => $perPage, 'total' => $total, 'all' => $all,
   'narrowed' => $narrowed, 'parameters' => $parameters, 'creates' => $creates, 'badges' => $badges, 'data' => $data,
   'spine' => $spine, 'items' => $items, 'add' => $add, 'firstLocale' => $firstLocale, 'glance' => $glance,
-  'timeline' => $timeline, 'uses' => $uses, 'uploads' => $uploads, 'limit' => $limit]) ?>
+  'timeline' => $timeline, 'uses' => $uses, 'uploads' => $uploads, 'limit' => $limit, 'exports' => $exports]) ?>
   </div>
+  <form id="list-export" method="post" hidden>
+    <input type="hidden" name="_csrf" value="<?= $template->escape($csrf) ?>">
+  </form>
 <?php if ($creates): ?>
 <?= $template->render('partials/import-dialog', ['words' => $words, 'collection' => $collection,
   'locale' => $parameters['locale'] ?? $firstLocale, 'limit' => $limit, 'bytes' => $bytes, 'csrf' => $csrf]) ?>

@@ -138,7 +138,7 @@ final readonly class Changes
   {
     $label = $this->objects->label($account, $object, $activity);
 
-    return $label === null ? null : new Change($label, $this->objects->href($object),
+    return $label === null ? null : new Change($label, $this->objects->href($object, $activity),
       $this->objects->what($object, $activity), ...$this->said($activity),
       glyph: $this->objects->glyph($object));
   }

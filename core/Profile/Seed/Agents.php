@@ -139,7 +139,10 @@ final readonly class Agents
 
     return [
       $f->objects('opening_hours_specification', 'Opening hours', 'OpeningHoursSpecification'),
-      $f->objects('special_opening_hours_specification', 'Special hours', 'OpeningHoursSpecification'),
+      /* A closure over several days is one row: without a day it holds on every day of its dates, and a row
+         without a date is no special hours. */
+      $f->objects('special_opening_hours_specification', 'Special hours', 'OpeningHoursSpecification')
+        ->bearing('opens', 'closes', 'validFrom'),
       $f->text('price_range', 'Price range'),
       $f->listed('currencies_accepted', 'Currencies accepted', ClosedList::Currency)->repeatable(),
       $f->term('payment_accepted', 'Payment accepted', 'paymentMethod')->repeatable(),

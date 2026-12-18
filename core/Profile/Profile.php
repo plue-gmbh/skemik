@@ -40,7 +40,7 @@ final readonly class Profile
     assert(count($byName) === count($types), 'a type name is declared twice');
     assert($this->keysAreSnakeCase(), 'a field key is not snake_case');
     assert($this->aggregatesCompose(), 'an AggregateOffer composes over more than one hop');
-    assert($this->rowsCarryTheirKeys(), 'a row carries keys its value object lacks, or lacks a bearing one');
+    assert($this->rowsCarryTheirKeys(), 'a row carries a key its object lacks, or needs one it lacks or another');
     assert($this->averagesReadAuthored(), 'an average of averages is wrong');
   }
 
@@ -127,14 +127,15 @@ final readonly class Profile
     return true;
   }
 
-  /* A narrowed row still bears: what makes it a value cannot be a key it lacks. */
+  /* A field's own bearing keys are keys its rows carry: what makes a row a value cannot be a key it lacks. */
   private function rowsCarryTheirKeys(): bool
   {
     foreach ($this->byName as $type) {
       foreach ($type->fields() as $field) {
-        $object = $field->keys === [] ? null : $this->valueObject((string) $field->ref);
-        if ($object !== null
-          && (array_diff($field->keys, $object->keys) !== [] || array_diff($object->bearing, $field->keys) !== [])) {
+        $object = $field->ref === null ? null : $this->valueObject($field->ref);
+        $needed = $object?->needed($field) ?? [];
+        if ($object !== null && (array_diff($field->carried($object), $object->keys) !== []
+          || array_diff($needed, $field->carried($object)) !== [])) {
           return false;
         }
       }

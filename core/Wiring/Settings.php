@@ -15,7 +15,6 @@ use Http\Response;
 use Http\Route;
 use Storage\Admission;
 use Storage\Connection;
-use Support\Zip;
 use Update\BackupController;
 use Update\Release;
 use Update\Restore;
@@ -102,9 +101,7 @@ final readonly class Settings
   private function backupController(): BackupController
   {
     $common = $this->common;
-    $box = new Zip($common->premises->data . '/staging/backup-' . $common->uuid->generate() . '.zip',
-      $common->clock->now());
-    return new BackupController($common->authorizer, $common->backup(), $this->restore(), $box,
+    return new BackupController($common->authorizer, $common->backup(), $this->restore(),
       new ConfigFile($common->root), $common->frame(), $common->session, $common->csrf, $common->moments,
       $common->clock, $common->template, $common->words);
   }

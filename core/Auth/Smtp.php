@@ -51,7 +51,7 @@ final readonly class Smtp
   /** @return resource */
   private function open()
   {
-    $socket = stream_socket_client(sprintf('tcp://%s:%d', $this->host, $this->port), $number, $reason,
+    $socket = @stream_socket_client(sprintf('tcp://%s:%d', $this->host, $this->port), $number, $reason,
       self::TIMEOUT_SECONDS);
     if ($socket === false) {
       throw RelayFailed::because(RelayFault::Unreachable, sprintf('%s:%d (%s)', $this->host, $this->port, $reason));

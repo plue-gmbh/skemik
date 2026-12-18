@@ -36,10 +36,16 @@ final readonly class Clock
     return new \DateTimeImmutable('now', $this->utc);
   }
 
+  /* Now as the install's clocks show it, for what keeps a wall time without its zone: a zip's entries. */
+  public function wall(): \DateTimeImmutable
+  {
+    return $this->now()->setTimezone($this->zone);
+  }
+
   /* The install's day, `Y-m-d`. */
   public function today(): string
   {
-    return $this->now()->setTimezone($this->zone)->format(self::DATE);
+    return $this->wall()->format(self::DATE);
   }
 
   public function render(string $stored): string

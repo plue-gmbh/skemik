@@ -66,18 +66,22 @@ if ($boot !== null) {
 $utc = new Support\Clock(new DateTimeZone('UTC'));
 
 /* Sending: a file is opened before the status line, so one a swap or a restore took away since it
-   was measured answers 404, never a 200 shorter than the length it promised. */
+   was measured answers 404, never a 200 shorter than the length it promised. A body written as it
+   leaves passes no output buffer, which would hold a whole box in memory on a host that sets one. */
 $send = function (Http\Response $response) use ($request): void {
   $in = $response->file === null || !is_file($response->file->path) ? false : fopen($response->file->path, 'r');
   $response = $response->file !== null && $in === false ? $response->gone() : $response;
+  while ($response->written !== null && ob_get_level() > 0 && ob_end_clean());
   http_response_code($response->status);
   foreach ($response->headersFor($request) as $name => $value) {
     header($name . ': ' . $value);
   }
   echo $response->body;
-  $out = $in === false ? false : fopen('php://output', 'w');
+  $out = $in === false && $response->written === null ? false : fopen('php://output', 'w');
   if ($in !== false && $out !== false) {
     stream_copy_to_stream($in, $out, $response->file->length, $response->file->offset);
+  } elseif ($response->written !== null && $out !== false) {
+    ($response->written)($out);
   }
 };
 $firstRun = new Wiring\FirstRun(__DIR__, $request, $template, $words, $utc);
@@ -166,14 +170,14 @@ if ($sessioned && ($session->active() || $request->cookie('session') !== null)) 
   $response = $response->with(['Set-Cookie' => $session->cookie()]);
   session_write_close();
 }
-$send($response);
-if ($response->after !== null) {
-  ob_get_level() > 0 && ob_end_flush();
-  function_exists('fastcgi_finish_request') ? fastcgi_finish_request() : flush();
-  try {
+try {
+  $send($response);
+  if ($response->after !== null) {
+    ob_get_level() > 0 && ob_end_flush();
+    function_exists('fastcgi_finish_request') ? fastcgi_finish_request() : flush();
     ($response->after)();
-  } catch (Throwable $failure) {
-    (new Http\ErrorHandler($logger, $template, $common?->words ?? $words))
-      ->handle($failure, $request, $common?->account?->id);
   }
+} catch (Throwable $failure) {
+  (new Http\ErrorHandler($logger, $template, $common?->words ?? $words))
+    ->handle($failure, $request, $common?->account?->id);
 }

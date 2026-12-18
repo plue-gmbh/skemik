@@ -24,6 +24,7 @@ enum Endpoint
   case RecordCreate;
   case RecordsImport;
   case RecordsTemplate;
+  case RecordsExport;
   case RecordPatch;
   case RecordDelete;
   case RecordRestore;

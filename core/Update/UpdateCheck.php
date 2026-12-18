@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Update;
 
 use Support\Clock;
+use Support\Fault;
 use Support\Fetch;
 use Support\FetchFailed;
 use Support\Json;
@@ -70,12 +71,14 @@ final readonly class UpdateCheck
     try {
       $answer = $this->fetch->get(Release::ADDRESS);
       if ($answer->status !== 200) {
-        throw UpdateRefused::manifest('answered ' . $answer->status);
+        throw UpdateRefused::because(Fault::Answered, (string) $answer->status);
       }
 
       return Manifest::read($this->json->decode($answer->body), Release::ADDRESS);
-    } catch (FetchFailed | JsonFailed $failure) {
-      throw UpdateRefused::manifest('could not be read: ' . $failure->getMessage());
+    } catch (FetchFailed $failure) {
+      throw new UpdateRefused($failure->cause);
+    } catch (JsonFailed) {
+      throw UpdateRefused::because(Fault::Manifest, 'JSON');
     }
   }
 

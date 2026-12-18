@@ -3,13 +3,13 @@
 declare(strict_types=1);
 
 /* The export screen (`Admin\ExportController`): what a dump is, the button
-   above as on the backups screen, or the sentence why it cannot be made, then
+   above as on the backups screen, then
    which types come out complete and which as the public reads them, how many
    records it will hold, once per language each answers in and so more than the
    overview's total, how many files and, asked, about how large it is, since the
    weighing is most of the screen's wait. The numbers carry their name as data, so
    a check can read them where the words change with the language.
-   Handed `$size`, `$about`, null where it was not weighed, `$complete`, `$public`, `$unfit`, `$notice`,
+   Handed `$size`, `$about`, null where it was not weighed, `$complete`, `$public`, `$notice`,
    `$csrf` and `$words`. */
 
 if (!isset($template)) {
@@ -24,15 +24,11 @@ if (!isset($template)) {
 <?php if ($notice !== null): ?>
   <p class="page-note is-refused" role="status"><?= $template->escape($notice) ?></p>
 <?php endif ?>
-<?php if ($unfit !== null): ?>
-  <p class="page-note is-refused"><?= $template->escape($unfit) ?></p>
-<?php else: ?>
   <form class="export-take" method="post" action="/export">
     <input type="hidden" name="_csrf" value="<?= $template->escape($csrf) ?>">
     <button type="submit" class="button-secondary"
       data-download><?= $template->escape($words->get('export.take')) ?></button>
   </form>
-<?php endif ?>
   <ul class="record-rows">
 <?php if ($complete !== []): ?>
     <li class="record-row">

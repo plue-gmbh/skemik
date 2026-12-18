@@ -18,6 +18,7 @@ final readonly class FieldDefinition
    * @param list<string> $targets what an edge points at: every type the seed names
    *   for it, or a class above some of them (CreativeWork), ['DefinedTerm'] on a term, or ['*'] for any
    * @param array<string, string> $fixed the keys of its value object no use types, each naming its one class
+   * @param list<string> $bearing Objects only: the keys a row needs, where not its object's — see bearing()
    */
   public function __construct(
     public string $key,
@@ -47,6 +48,7 @@ final readonly class FieldDefinition
     public bool $whole = false,         /* a count — see whole() */
     public array $keys = [],            /* Objects only: the keys of a row this field carries — see keys() */
     public array $fixed = [],
+    public array $bearing = [],
   ) {
     /* Self-tests on the profile's own declarations. Each group is called inside
        `assert()`, so production neither checks nor calls it. */
@@ -93,6 +95,12 @@ final readonly class FieldDefinition
   public function keys(string ...$keys): self
   {
     return $this->with(keys: $keys);
+  }
+
+  /* A row of this field needs other keys than its object: a special-hours row needs its first date, not its day. */
+  public function bearing(string ...$keys): self
+  {
+    return $this->with(bearing: $keys);
   }
 
   /** @return list<string> the keys a row holds, the object's own unless narrowed */
@@ -241,7 +249,8 @@ final readonly class FieldDefinition
        had to remember [] beside it could forget it. */
     assert($this->kind !== FieldKind::Objects || $this->repeatable,
       'an objects field is repeatable by what the kind means');
-    assert($this->keys === [] || $this->kind === FieldKind::Objects, 'only rows carry a narrowed set of keys');
+    assert(($this->keys === [] && $this->bearing === []) || $this->kind === FieldKind::Objects,
+      'only rows carry or need a narrowed set of keys');
     assert(!$this->kind->isReference() || $this->cardinality->isEdge(), 'ref, refs and image are edges');
 
     return true;

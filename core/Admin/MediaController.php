@@ -192,7 +192,7 @@ final readonly class MediaController
         fn (Relation $edge): bool => $this->pointing($account, $edge->subject)));
     }
 
-    return ['uses' => $uses, 'limit' => Intake::size(Upload::limit()),
+    return ['uses' => $uses, 'limit' => $this->words->size(Upload::limit()),
       'uploads' => $this->authorizer->writes($account, $collection),
       'uploaded' => array_map($this->uploaded(...), $this->noted('uploaded')), 'refused' => $this->noted('refused')];
   }

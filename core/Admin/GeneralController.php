@@ -101,7 +101,7 @@ final readonly class GeneralController
       'values' => [...$held, ...array_intersect_key($typed, $held)],
       'kept' => GeneralForm::heldRelay($config)['password'] !== '', 'address' => $this->premises->address,
       'writable' => $this->config->writable(), 'timezones' => \DateTimeZone::listIdentifiers(),
-      'upload' => Intake::size(Upload::limit()), 'costs' => $this->probes->costs(),
+      'upload' => $this->words->size(Upload::limit()), 'costs' => $this->probes->costs(),
       'languages' => array_combine($shipped, array_map(fn (string $code): string =>
         mb_ucfirst(\Locale::getDisplayLanguage($code, $code)), $shipped)),
       'notice' => $refusal === null ? $this->session->take('general') : null, 'refusal' => $refusal,

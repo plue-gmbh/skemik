@@ -97,7 +97,7 @@ function pairsShown(pairs) {
 
 /* How `Admin\Cells` reads a row: a key as its word, a number in the chrome's spelling and a time to the minute,
    and beside its name the first group of its `said` keys it holds any of, as a range with its unit after it,
-   midnight to midnight as closed, and the days it is valid. */
+   midnight to midnight as closed, and the days it is valid unless they name it. */
 function rowReader(field, terms, language, words) {
   const key = (row, name) => {
     const held = row?.[name];
@@ -107,6 +107,8 @@ function rowReader(field, terms, language, words) {
       : field.kinds[name] === "time" ? held.replace(/^(\d\d:\d\d):00$/, "$1")
       : field.kinds[name] === "date" ? momentShown(held, language) : held;
   };
+  const dates = (row) => (field.keys.includes("validThrough")
+    ? spanShown(key(row, "validFrom"), key(row, "validThrough"), words) : null);
   const said = (row) => {
     const held = (keys) => keys.map((each) => key(row, each)).filter((part) => part !== null);
     const parts = field.said.map(held).find((group) => group.length > 0) ?? [];
@@ -114,19 +116,19 @@ function rowReader(field, terms, language, words) {
     const range = parts.length === 0 ? null
       : parts.length === 2 && parts.every((part) => part === "00:00") ? words["cell.closed"]
       : [...new Set(parts)].join("–") + (unit === null ? "" : " " + unit);
-    const days = field.keys.includes("validThrough")
-      ? spanShown(key(row, "validFrom"), key(row, "validThrough"), words) : null;
+    const days = key(row, field.bearing[0] ?? "name") === null ? null : dates(row);
     const both = [range, days].filter((part) => part !== null);
     return both.length === 0 ? null : both.join(" · ");
   };
-  return { key, said };
+  return { key, said, dates };
 }
 
+/* A row without its bearing key is named by the days it is valid, as `Admin\Cells` names it. */
 function rowName(row, field, words, read) {
   const key = (row?.name ?? null) === null ? field.bearing[0] : "name";
   const name = row?.[key];
-  if (["string", "number"].includes(typeof name)) return read.key(row, key) ?? "";
-  return name?.label !== undefined ? (name.gone ? words["cell.gone"] : name.label) : "";
+  if (name?.label !== undefined) return name.gone ? words["cell.gone"] : name.label;
+  return read.key(row, key) ?? read.dates(row) ?? "";
 }
 
 function chipShown(item, language, words) {

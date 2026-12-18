@@ -29,7 +29,7 @@ if (!isset($template)) {
 <?php endif ?>
 <?php if ($report?->failed !== null): ?>
   <p class="page-note is-refused"><?= $template->escape($words->get('backups.failed', ['day' => $report->day,
-    'reason' => $report->failed])) ?></p>
+    'reason' => $report->failed->worded($words)])) ?></p>
 <?php elseif ($report?->shrunk): ?>
   <p class="page-note is-refused"><?= $template->escape($words->get('backups.shrunk', ['day' => $report->day])) ?></p>
 <?php endif ?>

@@ -11,6 +11,7 @@ use Domain\ActionType;
 use Domain\Exceptions\MalformedValue;
 use Domain\Locale;
 use Domain\Props;
+use Domain\Reason;
 use Http\Csrf;
 use Http\Request;
 use Http\Response;
@@ -138,7 +139,7 @@ final readonly class LocaleController
   private function held(array $locales, string $tag): Locale
   {
     return array_find($locales, fn (Locale $each): bool => $each->tag === $tag)
-      ?? throw MalformedValue::named('locale of this install', $tag);
+      ?? throw MalformedValue::because(Reason::UnheldLocale, ['tag' => $tag]);
   }
 
   /** @param list<Locale> $locales
